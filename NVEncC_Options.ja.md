@@ -3473,7 +3473,15 @@ nppc64_11.dll, nppif64_11.dll, nppig64_11.dllをNVEncC64と同じフォルダに
 
     - [NGX](https://docs.nvidia.com/rtx/ngx/programming-guide/index.html)ライブラリのリサイズフィルタ
   
-      実行にはx64版の実行ファイルとTuring世代(RTX20xx)以降のGPU、そして550.58以降のドライバが必要。
+      必要条件:
+
+      - Turing世代(RTX20xx)以降のNVIDIA GPU。streamingモード21/23にはAmpere以降が必要。
+      - Windows: x64版NVEncC、550.58以降のドライバ、および`NVEncC64.exe`と同じフォルダに`NVEncNVSDKNGX.dll` / `nvngx_vsr.dll`。
+      - Linux: ドライバ570.190+、580.82+、または590.44+。
+
+      モデルを別の場所に置く場合は、`libnvidia-ngx-vsr.so.1.8.3` を含むディレクトリを `NVENC_VSR_MODEL_DIR` に設定する。
+
+      現在の内部処理は8-bit RGBAであり、10-bit/HDR入力もVSR処理前に8-bit RGBへ変換される。デノイズ/デブラーのモード8～15は入出力を同じ解像度にする必要がある。
  
       | 名前 | 説明 |
       |:---|:---|
@@ -3492,14 +3500,14 @@ nppc64_11.dll, nppif64_11.dll, nppig64_11.dllをNVEncC64と同じフォルダに
           - 21 ... ストリーミング (medium)
           - 23 ... ストリーミング (ultra)
           1 - 4, 16 - 19, 21, 23 は数字が大きいほど高品質、8 - 15 は数字が大きいほど効果が強い。
-          モード 0 と 8 - 19 は VFX SDK 1.2 以降の nvngx_vsr.dll が必要。
-          モード 21 と 23 は VFX SDK 1.3 以降の nvngx_vsr.dll と Ampere 世代以降の GPU が必要。
+          Windowsでは、モード 0 と 8 - 19 は VFX SDK 1.2 以降の nvngx_vsr.dll が必要。
+          Windowsでは、モード 21 と 23 は VFX SDK 1.3 以降の nvngx_vsr.dll が必要。
           モード 5 - 7, 20, 22 はNVIDIAにより予約されており、使用できない。
           モード 8 - 15 は解像度を変更しないので、出力解像度を入力解像度と同じにする必要がある。
         - vsr-strength=&lt;float&gt;  
           ngx-vsr使用時の強さの指定。 (0.0 - 1.0, デフォルト = 1.0)
           数字が大きいほど強く適用される。
-          VFX SDK 1.3 以降の nvngx_vsr.dll が必要。(1.2 の dll では無視される)
+          Windowsでは、VFX SDK 1.3 以降の nvngx_vsr.dll が必要。(1.2 の dll では無視される)
 
     - [libplacebo](https://code.videolan.org/videolan/libplacebo)ライブラリのリサイズフィルタ
     

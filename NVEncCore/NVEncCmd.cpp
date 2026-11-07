@@ -356,6 +356,7 @@ tstring encoder_help() {
         str += strsprintf(_T("\n")
             _T("   --vpp-nvvfx-model-dir <string> set directory which has nxxmfx models.\n"));
     }
+#if !defined(__linux__)
     if (ENABLE_NVSDKNGX) {
         str += strsprintf(_T("\n")
             _T("   --vpp-ngx-truehdr [<param1>=<value>][,<param2>=<value>][...]\n")
@@ -368,6 +369,7 @@ tstring encoder_help() {
             FILTER_DEFAULT_NGX_TRUEHDR_CONTRAST, FILTER_DEFAULT_NGX_TRUEHDR_SATURATION,
             FILTER_DEFAULT_NGX_TRUEHDR_MIDDLE_GRAY, FILTER_DEFAULT_NGX_TRUEHDR_MAX_LUMINANCE);
     }
+#endif
 
     str += _T("\n");
     str += gen_cmd_help_vpp();

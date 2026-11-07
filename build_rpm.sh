@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 
 PACKAGE_NAME=nvencc
 PACKAGE_BIN=nvencc
@@ -17,9 +18,18 @@ if [ -e /etc/os-release ]; then
     PACKAGE_OS="${PACKAGE_OS_NAME}${PACKAGE_OS_VER}"
 fi
 
+rm -rf "${PACKAGE_ROOT}"
 mkdir -p ${PACKAGE_ROOT}
 cp ${PACKAGE_BIN} ${PACKAGE_ROOT}
 chmod +x ${PACKAGE_ROOT}/${PACKAGE_BIN}
+
+sh scripts/copy_vsr.sh "${PACKAGE_ROOT}" "${PACKAGE_BIN}"
+PACKAGE_SPEC_TEMPLATE=build_pkg/template.spec
+if [ -n "${NVENC_VSR_PACKAGE_ROOT:-}" ]; then
+    rm "${PACKAGE_ROOT}/${PACKAGE_BIN}"
+    PACKAGE_SPEC_TEMPLATE=scripts/template_vsr.spec
+    PACKAGE_LICENSE="MIT AND LicenseRef-NvidiaProprietary"
+fi
 
 rm -rf rpmbuild
 RPMBUILD_DIR=${PWD}/rpmbuild
@@ -35,7 +45,7 @@ mkdir ${WORK_DIR}
 
 build_pkg/replace.py \
     --rpm \
-    -i build_pkg/template.spec \
+    -i "${PACKAGE_SPEC_TEMPLATE}" \
     -o ${WORK_DIR}/${PACKAGE_NAME}.spec \
     --pkg-name ${PACKAGE_NAME} \
     --pkg-bin ${PACKAGE_BIN} \
@@ -44,7 +54,7 @@ build_pkg/replace.py \
     --pkg-maintainer ${PACKAGE_MAINTAINER} \
     --pkg-depends ${PACKAGE_DEPENDS} \
     --pkg-desc ${PACKAGE_DESCRIPTION} \
-    --pkg-license ${PACKAGE_LICENSE}
+    --pkg-license "${PACKAGE_LICENSE}"
 
 cp -rp "${PACKAGE_ROOT}" "${WORK_DIR}/${PACKAGE_NAME}"
 cd ${WORK_DIR}

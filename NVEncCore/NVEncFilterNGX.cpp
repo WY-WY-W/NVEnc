@@ -58,6 +58,13 @@ NVEncNVSDKNGXFuncs::~NVEncNVSDKNGXFuncs() {
 }
 
 RGY_ERR NVEncNVSDKNGXFuncs::load() {
+#if defined(__linux__)
+    fcreate = NVEncNVSDKNGXCreate;
+    finit = NVEncNVSDKNGXInit;
+    fdelete = NVEncNVSDKNGXDelete;
+    fprocFrame = NVEncNVSDKNGXProcFrame;
+    return RGY_ERR_NONE;
+#else
     hModule = RGY_LOAD_LIBRARY(NVENC_NVSDKNGX_MODULENAME);
     if (!hModule) {
         return RGY_ERR_NULL_PTR;
@@ -77,6 +84,7 @@ RGY_ERR NVEncNVSDKNGXFuncs::load() {
     LOAD_PROC(fprocFrame,        NVEncNVSDKNGXProcFrame);
 #undef LOAD_PROC
     return RGY_ERR_NONE;
+#endif
 }
 void NVEncNVSDKNGXFuncs::close() {
     if (hModule) {
@@ -90,11 +98,7 @@ NVEncFilterNGX::NVEncFilterNGX() :
     m_nvsdkNGX(unique_nvsdkngx_handle(nullptr, nullptr)),
     m_ngxCspIn(RGY_CSP_NA),
     m_ngxCspOut(RGY_CSP_NA),
-    m_dxgiformatIn(DXGI_FORMAT_UNKNOWN),
-    m_dxgiformatOut(DXGI_FORMAT_UNKNOWN),
     m_ngxFrameBufOut(),
-    m_ngxTextIn(),
-    m_ngxTextOut(),
     m_srcColorspace(),
     m_dstColorspace(),
     m_dx11(nullptr) {
@@ -178,6 +182,9 @@ RGY_ERR NVEncFilterNGX::initNGX(shared_ptr<NVEncFilterParam> pParam, shared_ptr<
         cuCtxGetCurrent(&currentContext);
         if ((sts = m_func->finit(m_nvsdkNGX.get(), -1, currentContext, cudaStreamPerThread)) != RGY_ERR_NONE) {
             AddMessage(RGY_LOG_ERROR, _T("Failed to init NVSDK NGX library: %s.\n"), get_err_mes(sts));
+#if defined(__linux__)
+            AddMessage(RGY_LOG_ERROR, _T("Linux VSR requires driver libnvidia-ngx.so.1 and model libnvidia-ngx-vsr.so.1.8.3; NVENC_VSR_MODEL_DIR selects the model directory.\n"));
+#endif
             return sts;
         }
         AddMessage(RGY_LOG_DEBUG, _T("Initialized NVSDK NGX library.\n"));
@@ -405,7 +412,6 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
         }
         copyFramePropWithoutRes(ngxFrameBufIn, pInputFrame);
     }
-#if 1
     // CUDA APIへ移行: NVEncNVSDKNGX 側でD3D11テクスチャ<->cudaArray管理と評価を実施
     const NVEncNVSDKNGXRect rectDst = { 0, 0, m_ngxFrameBufOut->frame.width, m_ngxFrameBufOut->frame.height };
     const NVEncNVSDKNGXRect rectSrc = { 0, 0, ngxFrameBufIn->width,  ngxFrameBufIn->height };
@@ -413,8 +419,13 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
         AddMessage(RGY_LOG_ERROR, _T("unsupported csp, must have only 1 plane.\n"));
         return RGY_ERR_UNSUPPORTED;
     }
-    const int srcBpp = (m_dxgiformatIn == DXGI_FORMAT_R8G8B8A8_UNORM) ? 4 : 4; // VSR/TrueHDR入力はRGBA8
-    const int dstBpp = (m_dxgiformatOut == DXGI_FORMAT_R16G16B16A16_FLOAT) ? 8 : 4;
+    const int srcBpp = 4; // VSR/TrueHDR input is RGBA8.
+    const int dstBpp = (m_ngxCspOut == RGY_CSP_RGBA_FP16_P) ? 8 : 4;
+#if defined(__linux__)
+    // Use the same stream as the surrounding CUDA conversion filters.
+    sts = m_func->finit(m_nvsdkNGX.get(), -1, nullptr, stream);
+    if (sts != RGY_ERR_NONE) return sts;
+#endif
     sts = m_func->fprocFrame(
         m_nvsdkNGX.get(),
         &rectDst,
@@ -428,26 +439,6 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
         AddMessage(RGY_LOG_ERROR, _T("Failed to process frame: %s.\n"), get_err_mes(sts));
         return sts;
     }
-#else // for debug
-    // cudaMemcpy2DAsyncでngxFrameBufInからm_ngxFrameBufOutにコピーする
-    // ngxFrameBufIn -> m_ngxFrameBufOut
-    {
-        const int bytePerPix = getTextureBytePerPix(m_dxgiformatOut);
-        if (bytePerPix == 0) {
-            AddMessage(RGY_LOG_ERROR, _T("unsupported dxgiformat: %d.\n"), m_dxgiformatOut);
-            return RGY_ERR_UNSUPPORTED;
-        }
-        sts = err_to_rgy(cudaMemcpy2DAsync(
-            m_ngxFrameBufOut->frame.ptr[0], m_ngxFrameBufOut->frame.pitch[0],
-            ngxFrameBufIn->ptr[0], ngxFrameBufIn->pitch[0],
-            ngxFrameBufIn->width * bytePerPix, ngxFrameBufIn->height,
-            cudaMemcpyDeviceToDevice, stream));
-        if (sts != RGY_ERR_NONE) {
-            AddMessage(RGY_LOG_ERROR, _T("Failed to copy frame: %s.\n"), get_err_mes(sts));
-            return sts;
-        }
-    }
-#endif
     // m_ngxFrameBufOut -> dstCropOut
     RGYFrameInfo *dstCropOut = nullptr;
     {
@@ -486,8 +477,6 @@ void NVEncFilterNGX::close() {
     m_dstColorspace.reset();
     m_srcCrop.reset();
     m_dstCrop.reset();
-    m_ngxTextIn.reset();
-    m_ngxTextOut.reset();
     m_ngxFrameBufOut.reset();
     m_nvsdkNGX.reset();
     m_func.reset();
@@ -539,8 +528,6 @@ void NVEncFilterNGXVSR::setNGXParam(const NVEncFilterParam *param) {
 
     m_ngxCspIn = RGY_CSP_RGB32;
     m_ngxCspOut = RGY_CSP_RGB32;
-    m_dxgiformatIn = DXGI_FORMAT_R8G8B8A8_UNORM;
-    m_dxgiformatOut = DXGI_FORMAT_R8G8B8A8_UNORM;
 }
 
 NVEncFilterNGXTrueHDR::NVEncFilterNGXTrueHDR() : NVEncFilterNGX(), m_vuiOut(), m_paramTrueHDR() {
@@ -551,6 +538,10 @@ NVEncFilterNGXTrueHDR::~NVEncFilterNGXTrueHDR() {
 }
 
 RGY_ERR NVEncFilterNGXTrueHDR::checkParam(const NVEncFilterParam *param) {
+#if defined(__linux__)
+    AddMessage(RGY_LOG_ERROR, _T("ngx-truehdr is not supported on Linux.\n"));
+    return RGY_ERR_UNSUPPORTED;
+#endif
     auto prm = dynamic_cast<const NVEncFilterParamNGXTrueHDR*>(param);
     if (!prm) {
         AddMessage(RGY_LOG_ERROR, _T("Invalid parameter type.\n"));
@@ -585,8 +576,6 @@ void NVEncFilterNGXTrueHDR::setNGXParam(const NVEncFilterParam *param) {
 
     m_ngxCspIn = RGY_CSP_RGB32;
     m_ngxCspOut = RGY_CSP_RGBA_FP16_P;
-    m_dxgiformatIn = DXGI_FORMAT_R8G8B8A8_UNORM;
-    m_dxgiformatOut = DXGI_FORMAT_R16G16B16A16_FLOAT;
 }
 
 #else

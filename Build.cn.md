@@ -69,7 +69,7 @@ curl -s -o ffmpeg_lgpl.7z -L https://github.com/rigaya/ffmpeg_dlls_for_hwenc/rel
 ### 1. 安装构建工具
 
 ```Shell
-sudo apt install build-essential git
+sudo apt install build-essential git meson ninja-build
 sudo apt install libssl-dev curl pkgconf
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
   && . ~/.cargo/env \
@@ -154,15 +154,48 @@ LD_LIBRARY_PATH=/usr/local/lib vspipe --version
 </details>
 
 ### 7. 构建 NVEncC
+
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
-./configure
-make
+meson setup ./build --buildtype=release
 ```
+
+<details><summary>[可选] 启用 VSR（x86_64）</summary>
+
+```Shell
+sudo apt install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
+meson compile -C ./build
+```
+
+<details><summary>[可选] 制作捆绑 VSR 运行库的软件包</summary>
+
+```Shell
+sudo apt install patchelf dpkg-dev xz-utils
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_deb.sh
+```
+
+</details>
+
 检查是否正常执行
 ```Shell
-./nvencc --check-hw
+./build/nvencc --check-hw
 ```
 
 应可以得到当前NVENC支持的编解码器列表
@@ -195,7 +228,7 @@ AV1
 ### 1. 安装构建工具
 
 ```Shell
-sudo apt install build-essential git
+sudo apt install build-essential git meson ninja-build
 sudo apt install libssl-dev curl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
   && . ~/.cargo/env \
@@ -388,15 +421,48 @@ cd ../../../
 </details>
 
 ### 7. 构建 NVEncC
+
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
-./configure
-make
+meson setup ./build --buildtype=release
 ```
+
+<details><summary>[可选] 启用 VSR（x86_64）</summary>
+
+```Shell
+sudo apt install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
+meson compile -C ./build
+```
+
+<details><summary>[可选] 制作捆绑 VSR 运行库的软件包</summary>
+
+```Shell
+sudo apt install patchelf dpkg-dev xz-utils
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_deb.sh
+```
+
+</details>
+
 检查是否正常执行
 ```Shell
-./nvencc --check-hw
+./build/nvencc --check-hw
 ```
 
 应可以得到当前NVENC支持的编解码器列表
@@ -424,7 +490,7 @@ H.265/HEVC
 ### 1. 安装构建工具
 
 ```Shell
-sudo apt install git g++-8
+sudo apt install git g++-8 meson ninja-build
 sudo apt install libssl-dev curl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
   && . ~/.cargo/env \
@@ -544,15 +610,48 @@ cd ../../../
 </details>
 
 ### 5. 构建 NVEncC
+
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
-./configure --cxx=g++-8
-make
+CXX=g++-8 meson setup ./build --buildtype=release
 ```
+
+<details><summary>[可选] 启用 VSR（x86_64）</summary>
+
+```Shell
+sudo apt install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
+meson compile -C ./build
+```
+
+<details><summary>[可选] 制作捆绑 VSR 运行库的软件包</summary>
+
+```Shell
+sudo apt install patchelf dpkg-dev xz-utils
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_deb.sh
+```
+
+</details>
+
 检查是否正确执行
 ```Shell
-./nvencc --check-hw
+./build/nvencc --check-hw
 ```
 
 应可以得到当前NVENC支持的编解码器列表 (在AWS g3s.xlarge进行测试)
@@ -579,7 +678,7 @@ H.265/HEVC
 ### 1. 安装构建工具
 
 ```Shell
-sudo dnf install @development-tools
+sudo dnf install @development-tools meson ninja-build
 sudo apt install libssl-dev curl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
   && . ~/.cargo/env \
@@ -747,16 +846,48 @@ cd ../../../
 </details>
 
 ### 7. 构建 NVEncC
+
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
-./configure
-make
+meson setup ./build --buildtype=release
 ```
+
+<details><summary>[可选] 启用 VSR（x86_64）</summary>
+
+```Shell
+sudo dnf install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
+meson compile -C ./build
+```
+
+<details><summary>[可选] 制作捆绑 VSR 运行库的软件包</summary>
+
+```Shell
+sudo dnf install patchelf rpm-build xz
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_rpm.sh
+```
+
+</details>
 
 检查是否正常执行
 ```Shell
-./nvencc --check-hw
+./build/nvencc --check-hw
 ```
 
 应可以得到当前NVENC支持的编解码器列表

@@ -38,6 +38,8 @@ jobs:
       AVISYNTH_HEADER_INC: /opt/nvenc_headers/AviSynthPlus-3.7.5/avs_core/include
       VAPOURSYNTH_HEADER_INC: /opt/nvenc_headers/vapoursynth-R72/include
       VSHIP_HEADER_INC: /opt/nvenc_headers/vship/src
+      NVRTC_ARCHIVE: cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+      NVRTC_SHA256: 992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843
 
     name: Build Linux Package
     runs-on: ubuntu-latest
@@ -75,6 +77,17 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare VSR runtime
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y patchelf unzip
+          sh scripts/fetch_vsr.sh build/vsr-runtime
+          curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/${NVRTC_ARCHIVE}" -o "$RUNNER_TEMP/nvrtc.tar.xz"
+          echo "$NVRTC_SHA256  $RUNNER_TEMP/nvrtc.tar.xz" | sha256sum --check
+          mkdir -p build/nvrtc-runtime
+          tar -xJf "$RUNNER_TEMP/nvrtc.tar.xz" --strip-components=1 -C build/nvrtc-runtime
+
       - name: Pull base image
         run: docker pull ${{ steps.prep.outputs.base_image }}
 
@@ -92,16 +105,19 @@ jobs:
           docker run -dit --rm \
             -v ${{ github.workspace }}:/work \
              -v ${{ steps.prep.outputs.output_dir }}:/output \
+            -e NVENC_VSR_PACKAGE_ROOT=/work/build/vsr-package \
             -u "$(id -u):$(id -g)" \
             --workdir /work \
             --name build_pkg ${{ steps.prep.outputs.base_image }}
           docker exec build_pkg bash -lc '
+            set -e
             VMAFPKG="${{ env.VMAF_PREFIX }}/lib/pkgconfig"
             FFPKG="${{ env.FFMPEG_PREFIX }}/lib/pkgconfig:${{ env.FFMPEG_PREFIX }}/lib/x86_64-linux-gnu/pkgconfig"
             export PKG_CONFIG_PATH="${VMAFPKG}:${FFPKG}${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
-            meson setup ./build . --buildtype=release -Db_lto=true -Dlibass_static=true -Denable_libplacebo=enabled -Dlibplacebo_static=true -Denable_vmaf=enabled -Dlibvmaf_static=true -Dcpp_args="['\''-I${{ env.AVISYNTH_HEADER_INC }}'\'','\''-I${{ env.VAPOURSYNTH_HEADER_INC }}'\'','\''-I${{ env.VSHIP_HEADER_INC }}'\'']"
+            meson setup ./build . --buildtype=release -Db_lto=true -Dlibass_static=true -Denable_libplacebo=enabled -Dlibplacebo_static=true -Denable_vmaf=enabled -Dlibvmaf_static=true -Denable_vsr=enabled -Dcpp_args="['\''-I${{ env.AVISYNTH_HEADER_INC }}'\'','\''-I${{ env.VAPOURSYNTH_HEADER_INC }}'\'','\''-I${{ env.VSHIP_HEADER_INC }}'\'']"
             grep -F "#define LIBVMAF_STATIC_CUDA_LINK 1" ./build/rgy_config.h
             grep -F "#define ENABLE_LIBVSHIP 1" ./build/rgy_config.h
+            grep -F "#define ENABLE_NVSDKNGX 1" ./build/rgy_config.h
           '
           docker exec build_pkg bash -lc "meson compile -C ./build -j${{ steps.prep.outputs.nproc }}"
           docker exec build_pkg bash -lc '
@@ -127,10 +143,18 @@ jobs:
             ./check_options.py -exe ./build/nvencc
             ./build/nvencc --check-cmd-parse
           '
+          docker exec build_pkg sh tests/test_vsr_linux.sh
           docker exec build_pkg cp ./build/nvencc ./nvencc
+          python3 scripts/bundle_vsr.py --runtime build/vsr-runtime --nvrtc build/nvrtc-runtime --binary nvencc --output build/vsr-package
           docker exec build_pkg ./build_${{ env.PKG_TYPE }}.sh
           docker exec build_pkg bash -lc "cp -v ./*.${{ env.PKG_TYPE }} /output/"
           PKGFILE=`ls ${{ steps.prep.outputs.output_dir }}/*.${{ env.PKG_TYPE }}`
+          docker exec -e NVENC_CUDA_STUB_DIR=/tmp/nvenc-cuda-stubs build_pkg bash -lc '
+            set -e
+            mkdir -p "$NVENC_CUDA_STUB_DIR"
+            ln -sf /usr/local/cuda/targets/x86_64-linux/lib/stubs/libcuda.so "$NVENC_CUDA_STUB_DIR/libcuda.so.1"
+            sh tests/test_vsr_package.sh /output/*.${{ env.PKG_TYPE }}
+          '
           echo ${PKGFILE}
           echo "pkgfile=${PKGFILE}" >> $GITHUB_OUTPUT
 

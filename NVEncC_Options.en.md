@@ -3417,7 +3417,15 @@ Specify the resizing algorithm.
 
       The former `nvvfx-superres` filter has been removed. For compatibility, specifying it displays a warning and maps it to `ngx-vsr`.
 
-      Requires Turing GPUs or later, and requires driver version 550.58 or higher. Supported on Windows system only.
+      Prerequisites:
+
+      - Turing or newer NVIDIA GPU; streaming modes 21/23 require Ampere or newer.
+      - Windows: x64 NVEncC, driver 550.58 or newer, and `NVEncNVSDKNGX.dll` / `nvngx_vsr.dll` in the same folder as `NVEncC64.exe`.
+      - Linux: driver 570.190+, 580.82+, or 590.44+.
+
+      For a custom model location, set `NVENC_VSR_MODEL_DIR` to the directory containing `libnvidia-ngx-vsr.so.1.8.3`.
+
+      The current filter processes 8-bit RGBA internally: 10-bit and HDR inputs are converted to 8-bit RGB before VSR. Denoise/deblur modes 8–15 require identical input/output dimensions.
 
       - Additional parameters
         - vsr-quality=&lt;int&gt;  
@@ -3430,14 +3438,14 @@ Specify the resizing algorithm.
           - 21 ... streaming medium
           - 23 ... streaming ultra
           larger values give higher quality within 1 - 4, 16 - 19, 21 and 23, and stronger effects within 8 - 15.
-          modes 0 and 8 - 19 require nvngx_vsr.dll from VFX SDK 1.2 or later.
-          modes 21 and 23 require nvngx_vsr.dll from VFX SDK 1.3 or later, and an Ampere or newer GPU.
+          On Windows, modes 0 and 8 - 19 require nvngx_vsr.dll from VFX SDK 1.2 or later.
+          On Windows, modes 21 and 23 require nvngx_vsr.dll from VFX SDK 1.3 or later.
           modes 5 - 7, 20 and 22 are reserved by NVIDIA, and cannot be used.
           modes 8 - 15 do not resize the frame, and require the output resolution to be the same as the input.
         - vsr-strength=&lt;float&gt;  
           strength of the ngx-vsr effect (0.0 - 1.0, default=1.0)
           larger value applies stronger enhancement.
-          requires nvngx_vsr.dll from VFX SDK 1.3 or later, and is ignored by the 1.2 dll.
+          On Windows, this requires nvngx_vsr.dll from VFX SDK 1.3 or later, and is ignored by the 1.2 dll.
       
     - [libplacebo](https://code.videolan.org/videolan/libplacebo) library resize filters
 

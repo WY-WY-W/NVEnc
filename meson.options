@@ -18,6 +18,26 @@ option('nvenc_cuda_cc',
   description: 'Build PTX/SASS only for this CUDA compute capability (for example, 61 for GTX 1060). Overrides nvenc_dev_ptx.'
 )
 
+option('enable_vsr',
+  type: 'feature',
+  value: 'auto',
+  description: 'Enable Linux VSR with the NVIDIA driver NGX API'
+)
+
+option('vsr_model_dir',
+  type: 'string',
+  value: '',
+  description: 'Optional NVIDIA VSR model directory for an unpackaged build'
+)
+
+# Accept configurations from the earlier VFX-backed Linux VSR build.
+option('vfx_sdk_dir',
+  type: 'string',
+  value: '',
+  deprecated: true,
+  description: 'Deprecated: use vsr_model_dir for the native VSR model'
+)
+
 option('enable_vapoursynth',
   type: 'boolean',
   value: true,

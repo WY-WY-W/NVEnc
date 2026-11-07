@@ -207,11 +207,49 @@ LD_LIBRARY_PATH=/usr/local/lib vspipe --version
 </details>
 
 ### 7. Build NVEncC
+
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
 meson setup ./build --buildtype=release
+```
+
+<details><summary>[Optional] Enable VSR (x86_64)</summary>
+
+```Shell
+sudo apt install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
 meson compile -C ./build
+```
+
+<details><summary>[Optional] Build a VSR package with bundled runtimes</summary>
+
+```Shell
+sudo apt install patchelf dpkg-dev xz-utils
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_deb.sh
+```
+
+</details>
+
+If CUDA rejects the default GCC version, select a supported host compiler during setup. For example, CUDA 13.3 rejects GCC 16; with G++ 15 installed, use:
+
+```Shell
+CXX=g++-15 meson setup ./build --buildtype=release -Dcuda_ccbindir=/usr/bin/g++-15
 ```
 
 For `--vpp-onnx` support, the build checks ONNX Runtime headers in standard include paths and `onnxruntime_dir`. If they are not found, the required headers are downloaded automatically into the build directory.
@@ -386,12 +424,45 @@ cd ../../../
 </details>
 
 ### 5. Build NVEncC
+
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
 CXX=g++-8 meson setup ./build --buildtype=release
+```
+
+<details><summary>[Optional] Enable VSR (x86_64)</summary>
+
+```Shell
+sudo apt install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
 meson compile -C ./build
 ```
+
+<details><summary>[Optional] Build a VSR package with bundled runtimes</summary>
+
+```Shell
+sudo apt install patchelf dpkg-dev xz-utils
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_deb.sh
+```
+
+</details>
+
 Check if it works properly.
 ```Shell
 ./build/nvencc --check-hw
@@ -597,12 +668,44 @@ cd ../../../
 </details>
 
 ### 7. Build NVEncC
+
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
 meson setup ./build --buildtype=release
+```
+
+<details><summary>[Optional] Enable VSR (x86_64)</summary>
+
+```Shell
+sudo dnf install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
 meson compile -C ./build
 ```
+
+<details><summary>[Optional] Build a VSR package with bundled runtimes</summary>
+
+```Shell
+sudo dnf install patchelf rpm-build xz
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_rpm.sh
+```
+
+</details>
 
 Check if it works properly.
 ```Shell

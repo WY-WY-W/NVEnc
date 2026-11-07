@@ -212,13 +212,45 @@ LD_LIBRARY_PATH=/usr/local/lib vspipe --version
 </details>
 
 ### 7. NVEncCのビルド
+
 下記を実行します。
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
 meson setup ./build --buildtype=release
+```
+
+<details><summary>[オプション] VSRの有効化（x86_64）</summary>
+
+```Shell
+sudo apt install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
 meson compile -C ./build
 ```
+
+<details><summary>[オプション] VSRランタイム同梱パッケージの作成</summary>
+
+```Shell
+sudo apt install patchelf dpkg-dev xz-utils
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_deb.sh
+```
+
+</details>
 
 `--vpp-onnx` 用の ONNX Runtime ヘッダは、標準の include パスと `onnxruntime_dir` から検出します。見つからない場合は、必要なヘッダをビルドディレクトリ内に自動でダウンロードします。
 
@@ -393,13 +425,45 @@ cd ../../../
 </details>
 
 ### 5. NVEncCのビルド
+
 下記を実行します。
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
 CXX=g++-8 meson setup ./build --buildtype=release
+```
+
+<details><summary>[オプション] VSRの有効化（x86_64）</summary>
+
+```Shell
+sudo apt install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
 meson compile -C ./build
 ```
+
+<details><summary>[オプション] VSRランタイム同梱パッケージの作成</summary>
+
+```Shell
+sudo apt install patchelf dpkg-dev xz-utils
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_deb.sh
+```
+
+</details>
 
 動作確認をします。
 ```Shell
@@ -607,13 +671,45 @@ cd ../../../
 </details>
 
 ### 7. NVEncCのビルド
+
 下記を実行します。
 ```Shell
 git clone https://github.com/rigaya/NVEnc --recursive
 cd NVEnc
 meson setup ./build --buildtype=release
+```
+
+<details><summary>[オプション] VSRの有効化（x86_64）</summary>
+
+```Shell
+sudo dnf install curl unzip
+sh scripts/fetch_vsr.sh build/vsr-runtime
+meson configure ./build -Denable_vsr=enabled -Dvsr_model_dir="$PWD/build/vsr-runtime"
+```
+
+</details>
+
+```Shell
 meson compile -C ./build
 ```
+
+<details><summary>[オプション] VSRランタイム同梱パッケージの作成</summary>
+
+```Shell
+sudo dnf install patchelf rpm-build xz
+NVRTC_ARCHIVE=cuda_nvrtc-linux-x86_64-12.8.93-archive.tar.xz
+mkdir -p build/nvrtc-runtime
+curl --fail --location --retry 3 "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/linux-x86_64/$NVRTC_ARCHIVE" -o "build/$NVRTC_ARCHIVE" &&
+  echo "992f5e4d95cb499f41e442245efa877dbd60c711451afe680a26700d61eb3843  build/$NVRTC_ARCHIVE" | sha256sum --check &&
+  tar -xJf "build/$NVRTC_ARCHIVE" --strip-components=1 -C build/nvrtc-runtime
+python3 scripts/bundle_vsr.py --runtime build/vsr-runtime \
+  --nvrtc build/nvrtc-runtime --binary build/nvencc --output build/vsr-package
+cp build/nvencc nvencc
+export NVENC_VSR_PACKAGE_ROOT="$PWD/build/vsr-package"
+./build_rpm.sh
+```
+
+</details>
 
 動作確認をします。
 ```Shell

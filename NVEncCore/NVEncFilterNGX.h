@@ -97,11 +97,7 @@ protected:
 	unique_nvsdkngx_handle m_nvsdkNGX;
 	RGY_CSP m_ngxCspIn;
 	RGY_CSP m_ngxCspOut;
-	DXGI_FORMAT m_dxgiformatIn;
-	DXGI_FORMAT m_dxgiformatOut;
 	std::unique_ptr<CUFrameBuf> m_ngxFrameBufOut;
-	std::unique_ptr<CUDADX11Texture> m_ngxTextIn;
-	std::unique_ptr<CUDADX11Texture> m_ngxTextOut;
 	std::unique_ptr<NVEncFilter> m_srcColorspace;
 	std::unique_ptr<NVEncFilter> m_dstColorspace;
 	std::unique_ptr<NVEncFilter> m_srcCrop;

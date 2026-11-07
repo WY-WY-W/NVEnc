@@ -231,7 +231,7 @@ int parse_one_vppnv_option(const TCHAR* option_name, const TCHAR* strInput[], in
         vppnv->nvvfxModelDir = strInput[i];
         return 0;
     }
-    if (IS_OPTION("vpp-resize") && (ENABLE_NVVFX || FOR_AUO)) {
+    if (IS_OPTION("vpp-resize") && (ENABLE_NVVFX || ENABLE_NVSDKNGX || FOR_AUO)) {
         if (i + 1 >= nArgNum || strInput[i + 1][0] == _T('-')) {
             return 0;
         }

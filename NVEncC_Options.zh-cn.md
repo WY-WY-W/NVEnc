@@ -3502,7 +3502,15 @@ npp dll可以在[这里](https://github.com/rigaya/NVEnc/releases/tag/8.01) (npp
 
       原有的 ```nvvfx-superres``` 滤镜已被移除。为保持兼容，指定它会显示警告并映射到 ```ngx-vsr```。
 
-      需要 Turing 及更新的 GPU，以及 550.58 或更高版本的驱动。仅支持 Windows 系统。
+      前置条件：
+
+      - Turing 或更新的 NVIDIA GPU；streaming 模式 21/23 需要 Ampere 或更新架构。
+      - Windows：x64 版 NVEncC、550.58 或更新版本的驱动，以及与 `NVEncC64.exe` 放在同一目录下的 `NVEncNVSDKNGX.dll` / `nvngx_vsr.dll`。
+      - Linux：570.190+、580.82+ 或 590.44+ 驱动。
+
+      如需使用自定义模型目录，将 `NVENC_VSR_MODEL_DIR` 设为包含 `libnvidia-ngx-vsr.so.1.8.3` 的目录。
+
+      当前内部处理为 8-bit RGBA：10-bit/HDR 输入在 VSR 处理前也会转换为 8-bit RGB。降噪/去模糊模式 8–15 要求输入和输出分辨率相同。
 
       - 追加参数
         - vsr-quality=&lt;int&gt;  
@@ -3515,14 +3523,14 @@ npp dll可以在[这里](https://github.com/rigaya/NVEnc/releases/tag/8.01) (npp
           - 21 ... streaming medium
           - 23 ... streaming ultra
           在 1 - 4、16 - 19、21、23 范围内值越大质量越高，在 8 - 15 范围内值越大效果越强。
-          模式 0 和 8 - 19 需要 VFX SDK 1.2 或更新版本的 nvngx_vsr.dll。
-          模式 21 和 23 需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll，且需要 Ampere 或更新的 GPU。
+          Windows 下，模式 0 和 8 - 19 需要 VFX SDK 1.2 或更新版本的 nvngx_vsr.dll。
+          Windows 下，模式 21 和 23 需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll。
           模式 5 - 7、20、22 为 NVIDIA 保留，不能使用。
           模式 8 - 15 不改变帧尺寸，要求输出分辨率与输入相同。
         - vsr-strength=&lt;float&gt;  
           ngx-vsr 效果的强度 (0.0 - 1.0, default=1.0)
           值越大增强效果越强。
-          需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll，在 1.2 版本的 dll 下会被忽略。
+          Windows 下，需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll，在 1.2 版本的 dll 下会被忽略。
       
     - [libplacebo](https://code.videolan.org/videolan/libplacebo) 库的缩放过滤器
 

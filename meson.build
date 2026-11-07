@@ -166,6 +166,21 @@ dl_dep = cpp.find_library('dl', required: true)
 # CUDA
 cuda_dep = dependency('cuda', version: '>=10.0', required: true)
 
+# VSR loads NGX from the installed driver; the model is only needed at runtime.
+vsr_model_dir = get_option('vsr_model_dir')
+if vsr_model_dir == '' and get_option('vfx_sdk_dir') != ''
+  foreach dir : [get_option('vfx_sdk_dir'), get_option('vfx_sdk_dir') / 'nvvfx/libs', get_option('vfx_sdk_dir') / 'lib']
+    if fs.is_file(dir / 'libnvidia-ngx-vsr.so.1.8.3')
+      vsr_model_dir = dir
+      break
+    endif
+  endforeach
+endif
+have_vsr = not get_option('enable_vsr').disabled() and host_machine.system() == 'linux' and host_machine.cpu_family() == 'x86_64' and (get_option('enable_vsr').enabled() or vsr_model_dir != '')
+if get_option('enable_vsr').enabled() and not have_vsr
+  error('Linux VSR requires x86_64')
+endif
+
 # CUDA追加ライブラリ (Driver API, NPP)
 # Linux container では libcuda.so の stub が targets/.../lib/stubs に置かれるため、
 # 実ドライバ(cuda-drivers)ではなく cuda-driver-dev の stub を優先して利用する。
@@ -804,6 +819,8 @@ endif
 # FFmpeg API バージョンチェック
 # ==============================================================================
 conf_data = configuration_data()
+conf_data.set10('ENABLE_NVSDKNGX', have_vsr)
+conf_data.set_quoted('NVENC_VSR_MODEL_DIR', vsr_model_dir)
 
 # AVChannelLayout 構造体の存在確認
 av_channel_layout_code = '''
@@ -924,6 +941,7 @@ nvencsdk_sources = files(
 )
 
 nvenccore_sources = files(
+  'NVEncNVSDKNGX/NVEncNVSDKNGXVSRLinux.cpp',
   'NVEncCore/CuvidDecode.cpp',
   'NVEncCore/FrameQueue.cpp',
   'NVEncCore/NVEncCmd.cpp',
@@ -1309,6 +1327,7 @@ summary({
 }, section: 'CUDA')
 
 summary({
+  'NVIDIA VSR (driver NGX)': have_vsr,
   'VapourSynth': enable_vapoursynth and have_vapoursynth_headers,
   'AviSynth': enable_avisynth and have_avisynth_headers,
   'libass': libass_dep.found(),

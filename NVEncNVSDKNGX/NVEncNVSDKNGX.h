@@ -49,7 +49,7 @@ extern "C" {
 #if defined(_WIN32) || defined(_WIN64)
 static const TCHAR * NVENC_NVSDKNGX_MODULENAME = _T("NVEncNVSDKNGX.dll");
 #else
-static const TCHAR * NVENC_NVSDKNGX_MODULENAME = _T("NVEncNVSDKNGX.so");
+static const TCHAR * NVENC_NVSDKNGX_MODULENAME = _T("libnvidia-ngx.so.1");
 #endif
 
 enum NVEncNVSDKNGXFeature {
@@ -101,8 +101,13 @@ NVENC_NVSDKNGX_API RGY_ERR __stdcall NVEncNVSDKNGXProcFrame(NVEncNVSDKNGXHandle 
 
 static const TCHAR *NVENC_NVSDKNGX_DLL_NAME[] = {
     _T(""),
+#if defined(__linux__)
+    _T("libnvidia-ngx-vsr.so.1.8.3"),
+    _T("")
+#else
     _T("nvngx_vsr.dll"),
     _T("nvngx_truehdr.dll")
+#endif
 };
 
 static_assert(_countof(NVENC_NVSDKNGX_DLL_NAME) == NVSDK_NVX_MAX, "NVENC_NVSDKNGX_DLL_NAME size mismatch");

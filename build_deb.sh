@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 
 PACKAGE_NAME=nvencc
 PACKAGE_BIN=nvencc
@@ -34,6 +35,7 @@ if [ ! -e ${PACKAGE_BIN} ]; then
     exit 1
 fi
 
+rm -rf "${PACKAGE_ROOT}"
 mkdir -p ${PACKAGE_ROOT}/DEBIAN
 build_pkg/replace.py \
     -i build_pkg/template/DEBIAN/control \
@@ -50,5 +52,7 @@ mkdir -p ${PACKAGE_ROOT}/usr/bin
 cp ${PACKAGE_BIN} ${PACKAGE_ROOT}/usr/bin
 chmod +x ${PACKAGE_ROOT}/usr/bin/${PACKAGE_BIN}
 
+sh scripts/copy_vsr.sh "${PACKAGE_ROOT}" "${PACKAGE_BIN}"
+
 DEB_FILE="${PACKAGE_NAME}_${PACKAGE_VERSION}_${PACKAGE_ARCH}.deb"
-dpkg-deb -b "${PACKAGE_ROOT}" "${DEB_FILE}"
+dpkg-deb --root-owner-group -b "${PACKAGE_ROOT}" "${DEB_FILE}"

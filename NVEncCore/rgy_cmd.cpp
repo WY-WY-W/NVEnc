@@ -17591,12 +17591,18 @@ tstring gen_cmd_help_vpp() {
                 _T("        8-11 = denoise, 12-15 = deblur, 16-19 = high-bitrate detail restoration\n")
                 _T("        larger values give higher quality within 1-4, 16-19, 21 and 23,\n")
                 _T("        and stronger effects within 8-15\n")
-                _T("        modes 0 and 8-19 require nvngx_vsr.dll from VFX SDK 1.2 or later\n")
-                _T("        21 / 23 = streaming (medium / ultra), require nvngx_vsr.dll from\n")
+                _T("        modes 0 and 8-19 require the VSR runtime from VFX SDK 1.2 or later\n")
+                _T("        21 / 23 = streaming (medium / ultra), require the VSR runtime from\n")
                 _T("                  VFX SDK 1.3 or later and an Ampere or newer GPU\n")
                 _T("      vsr-strength=<float>\n")
                 _T("        strength for ngx-vsr (0.0 - 1.0, default = 1.0)\n")
-                _T("        requires nvngx_vsr.dll from VFX SDK 1.3 or later\n"));
+                _T("        requires the VSR runtime from VFX SDK 1.3 or later\n"));
+#if defined(__linux__)
+            str += _T("        Linux: uses driver NGX and libnvidia-ngx-vsr.so.1.8.3.\n")
+                   _T("        Requires Turing or newer; driver 570.190+, 580.82+, or 590.44+.\n")
+                   _T("        NVENC_VSR_MODEL_DIR selects a custom VSR model directory.\n")
+                   _T("        VSR processing uses 8-bit RGBA, including for 10-bit/HDR input.\n");
+#endif
 #endif
 #if ENCODER_QSV
             str += strsprintf(_T("\n")

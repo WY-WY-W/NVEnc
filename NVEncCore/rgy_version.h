@@ -162,7 +162,9 @@ const char *get_encoder_version();
 #define ENABLE_NVOFFRUC            0
 #define ENABLE_D3D11               0
 #define ENABLE_D3D11_DEVINFO_WMI   0
+#ifndef ENABLE_NVSDKNGX
 #define ENABLE_NVSDKNGX            0
+#endif
 #define ENABLE_INTERLACE_FROM_HWMEM 1
 #endif // #if defined(WIN32) || defined(WIN64)
 
