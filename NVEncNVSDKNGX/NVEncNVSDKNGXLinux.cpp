@@ -52,6 +52,10 @@ NvCV_Status setTrueHDRParams(NvVFX_Handle effect, const NVEncNVSDKNGXParamTrueHD
     if (status == NVCV_SUCCESS) {
         status = NvVFX_SetU32(effect, "Luminance", settings.maxLuminance);
     }
+    if (status == NVCV_SUCCESS) {
+        // TrueHDRの既定値に合わせてデバンディングを有効にする。
+        status = NvVFX_SetU32(effect, "DebandingOff", 0);
+    }
     return status;
 }
 }
@@ -112,7 +116,7 @@ RGY_ERR __stdcall NVEncNVSDKNGXProcFrame(NVEncNVSDKNGXHandle handle,
     if (trueHDR && (rectSrc->right != rectDst->right || rectSrc->bottom != rectDst->bottom)) {
         return RGY_ERR_INVALID_PARAM;
     }
-    const auto *vsr = trueHDR ? nullptr : static_cast<const NVEncNVSDKNGXParamVSR *>(param);
+    const auto *vsr = trueHDR ? nullptr : reinterpret_cast<const NVEncNVSDKNGXParamVSR *>(param);
     const bool reload = !ngx.loaded
         || ngx.src.width != (unsigned)rectSrc->right || ngx.src.height != (unsigned)rectSrc->bottom
         || ngx.dst.width != (unsigned)rectDst->right || ngx.dst.height != (unsigned)rectDst->bottom
@@ -138,7 +142,7 @@ RGY_ERR __stdcall NVEncNVSDKNGXProcFrame(NVEncNVSDKNGXHandle handle,
         status = NvVFX_SetImage(effect, NVVFX_OUTPUT_IMAGE, &ngx.dst);
     }
     if (status == NVCV_SUCCESS && trueHDR) {
-        status = setTrueHDRParams(effect, *static_cast<const NVEncNVSDKNGXParamTrueHDR *>(param));
+        status = setTrueHDRParams(effect, *reinterpret_cast<const NVEncNVSDKNGXParamTrueHDR *>(param));
     }
     if (status == NVCV_SUCCESS && reload && vsr) {
         status = NvVFX_SetU32(effect, "QualityLevel", vsr->quality);
