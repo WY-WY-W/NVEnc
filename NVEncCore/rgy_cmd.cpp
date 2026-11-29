@@ -17487,13 +17487,13 @@ tstring gen_cmd_help_vpp() {
     str += _T("        Bicubic aliases: mitchell, catmull-rom, hermite.\n");
     str += _T("        when: algo=bicubic\n");
 #if ENABLE_NVSDKNGX
+    str += _T("      vsr-quality=<int> NGX video-super-resolution model/mode. (default: 1)\n");
 #if ENCODER_NVENC && !(defined(_WIN32) || defined(_WIN64))
-    str += _T("      ngx-vsr on Linux requires Turing or later and driver 570.190+, 580.82+, or 590.44+.\n");
+    str += _T("        ngx-vsr on Linux requires Turing or later and driver 570.190+, 580.82+, or 590.44+.\n");
     str += _T("        Runtime: python3 -m pip install nvidia-vfx==0.2.0.0\n");
     str += _T("        Search: NV_VIDEO_EFFECTS_PATH (USE_APP_PATH for the executable dir),\n");
     str += _T("        /usr/local/VideoFX/lib, nvvfx/libs via --python, then LD_LIBRARY_PATH.\n");
 #endif //#if ENCODER_NVENC && !(defined(_WIN32) || defined(_WIN64))
-    str += _T("      vsr-quality=<int> NGX video-super-resolution model/mode. (default: 1)\n");
     str += _T("        values: 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 23\n");
     str += _T("        0 uses bicubic; 8-11 denoise, 12-15 deblur, 16-19 restore detail.\n");
     str += _T("        Modes 0 and 8-19 require VFX SDK 1.2 or later; streaming modes 21/23\n");
