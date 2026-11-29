@@ -40,6 +40,7 @@ char *g_nvVFXSDKPath = nullptr;
 #if ENABLE_NVVFX && !(defined(_WIN32) || defined(_WIN64))
 #include <dlfcn.h>
 #include <glob.h>
+#include <unistd.h>
 #include "rgy_pipe.h"
 
 RGY_ERR initNvvfxLibrary(const tstring& pythonPath, RGYLog *log) {
@@ -130,18 +131,23 @@ RGY_ERR initNvvfxLibrary(const tstring& pythonPath, RGYLog *log) {
 
         const auto python = pythonPath.empty() ? _T("python3") : pythonPath;
         log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: running \"%s\" to locate nvidia-vfx.\n"), python.c_str());
-        auto process = createRGYPipeProcess();
-        process->init(PIPE_MODE_DISABLE, PIPE_MODE_ENABLE, PIPE_MODE_DISABLE);
-        const std::vector<tstring> args = { python, _T("-c"),
-            _T("import importlib.util as u;s=u.find_spec('nvvfx');print(s.submodule_search_locations[0] if s else '')") };
-        bool pythonFailed = process->run(args, nullptr, 0, true, true) != 0;
+        const auto pythonExe = python.find('/') != tstring::npos ? python : find_executable_in_path(python);
+        // exec に失敗した子プロセスの終了処理が、共有する入力ファイルの位置を戻すのを防ぐ。
+        bool pythonFailed = pythonExe.empty() || !rgy_file_exists(pythonExe) || access(pythonExe.c_str(), X_OK) != 0;
         tstring packageDir;
         if (!pythonFailed) {
-            packageDir = process->getOutput();
-            pythonFailed = process->waitAndGetExitCode() != 0;
-            packageDir.erase(packageDir.find_last_not_of(_T("\r\n")) + 1);
-            if (!pythonFailed && !packageDir.empty() && loadDirectory(PathCombineS(GetFullPathFrom(packageDir.c_str()), _T("libs")))) {
-                return RGY_ERR_NONE;
+            auto process = createRGYPipeProcess();
+            process->init(PIPE_MODE_DISABLE, PIPE_MODE_ENABLE, PIPE_MODE_DISABLE);
+            const std::vector<tstring> args = { pythonExe, _T("-c"),
+                _T("import importlib.util as u;s=u.find_spec('nvvfx');print(s.submodule_search_locations[0] if s else '')") };
+            pythonFailed = process->run(args, nullptr, 0, true, true) != 0;
+            if (!pythonFailed) {
+                packageDir = process->getOutput();
+                pythonFailed = process->waitAndGetExitCode() != 0;
+                packageDir.erase(packageDir.find_last_not_of(_T("\r\n")) + 1);
+                if (!pythonFailed && !packageDir.empty() && loadDirectory(PathCombineS(GetFullPathFrom(packageDir.c_str()), _T("libs")))) {
+                    return RGY_ERR_NONE;
+                }
             }
         }
 
