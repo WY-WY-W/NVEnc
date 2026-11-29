@@ -31,14 +31,29 @@
 #include "nvVideoEffects.h"
 
 namespace {
-struct NVEncVFXVSR {
+struct NVEncVFXNGX {
+    NVEncNVSDKNGXFeature feature;
     NvCVImage src;
     NvCVImage dst;
     std::unique_ptr<std::remove_pointer_t<NvVFX_Handle>, decltype(&NvVFX_DestroyEffect)> effect{nullptr, NvVFX_DestroyEffect};
     CUstream stream = nullptr;
-    NVEncNVSDKNGXParamVSR settings{};
+    NVEncNVSDKNGXParamVSR vsr{};
     bool loaded = false;
 };
+
+NvCV_Status setTrueHDRParams(NvVFX_Handle effect, const NVEncNVSDKNGXParamTrueHDR& settings) {
+    auto status = NvVFX_SetU32(effect, "Contrast", settings.contrast);
+    if (status == NVCV_SUCCESS) {
+        status = NvVFX_SetU32(effect, "Saturation", settings.saturation);
+    }
+    if (status == NVCV_SUCCESS) {
+        status = NvVFX_SetU32(effect, "MiddleGray", settings.middleGray);
+    }
+    if (status == NVCV_SUCCESS) {
+        status = NvVFX_SetU32(effect, "Luminance", settings.maxLuminance);
+    }
+    return status;
+}
 }
 
 RGY_ERR __stdcall NVEncNVSDKNGXCreate(NVEncNVSDKNGXHandle *handle, const NVEncNVSDKNGXFeature feature) {
@@ -46,17 +61,19 @@ RGY_ERR __stdcall NVEncNVSDKNGXCreate(NVEncNVSDKNGXHandle *handle, const NVEncNV
         return RGY_ERR_NULL_PTR;
     }
     *handle = nullptr;
-    if (feature != NVSDK_NVX_VSR) {
+    if (feature != NVSDK_NVX_VSR && feature != NVSDK_NVX_TRUEHDR) {
         return RGY_ERR_UNSUPPORTED;
     }
-    auto vsr = std::make_unique<NVEncVFXVSR>();
+    auto ngx = std::make_unique<NVEncVFXNGX>();
+    ngx->feature = feature;
+    const char *selector = feature == NVSDK_NVX_VSR ? "VideoSuperRes" : "TrueHDR";
     NvVFX_Handle effect = nullptr;
-    const auto err = err_to_rgy(NvVFX_CreateEffect("VideoSuperRes", &effect));
+    const auto err = err_to_rgy(NvVFX_CreateEffect(selector, &effect));
     if (err != RGY_ERR_NONE) {
         return err;
     }
-    vsr->effect.reset(effect);
-    *handle = vsr.release();
+    ngx->effect.reset(effect);
+    *handle = ngx.release();
     return RGY_ERR_NONE;
 }
 
@@ -64,12 +81,12 @@ RGY_ERR __stdcall NVEncNVSDKNGXInit(NVEncNVSDKNGXHandle handle, int, void *, voi
     if (!handle) {
         return RGY_ERR_NULL_PTR;
     }
-    static_cast<NVEncVFXVSR *>(handle)->stream = static_cast<CUstream>(stream);
+    static_cast<NVEncVFXNGX *>(handle)->stream = static_cast<CUstream>(stream);
     return RGY_ERR_NONE;
 }
 
 void __stdcall NVEncNVSDKNGXDelete(NVEncNVSDKNGXHandle handle) {
-    delete static_cast<NVEncVFXVSR *>(handle);
+    delete static_cast<NVEncVFXNGX *>(handle);
 }
 
 RGY_ERR __stdcall NVEncNVSDKNGXProcFrame(NVEncNVSDKNGXHandle handle,
@@ -79,7 +96,7 @@ RGY_ERR __stdcall NVEncNVSDKNGXProcFrame(NVEncNVSDKNGXHandle handle,
     if (!handle || !rectSrc || !rectDst || !param || !srcDevPtr || !dstDevPtr) {
         return RGY_ERR_NULL_PTR;
     }
-    // VFX 1.3 の VideoSuperRes は GPU 上の RGBA8 をそのまま使用できる。
+    // RGBA8 と RGB10A2 はどちらも 1 ピクセル 4 バイト。
     if (srcBytesPerPix != 4 || dstBytesPerPix != 4
         || rectSrc->left != 0 || rectSrc->top != 0 || rectDst->left != 0 || rectDst->top != 0) {
         return RGY_ERR_UNSUPPORTED;
@@ -89,50 +106,56 @@ RGY_ERR __stdcall NVEncNVSDKNGXProcFrame(NVEncNVSDKNGXHandle handle,
         return RGY_ERR_INVALID_PARAM;
     }
 
-    auto& vsr = *static_cast<NVEncVFXVSR *>(handle);
-    const auto& settings = *reinterpret_cast<const NVEncNVSDKNGXParamVSR *>(param);
-    const auto effect = vsr.effect.get();
-    const bool reload = !vsr.loaded
-        || vsr.src.width != (unsigned)rectSrc->right || vsr.src.height != (unsigned)rectSrc->bottom
-        || vsr.dst.width != (unsigned)rectDst->right || vsr.dst.height != (unsigned)rectDst->bottom
-        || vsr.settings.quality != settings.quality || vsr.settings.modelStrength != settings.modelStrength;
+    auto& ngx = *static_cast<NVEncVFXNGX *>(handle);
+    const auto effect = ngx.effect.get();
+    const bool trueHDR = ngx.feature == NVSDK_NVX_TRUEHDR;
+    if (trueHDR && (rectSrc->right != rectDst->right || rectSrc->bottom != rectDst->bottom)) {
+        return RGY_ERR_INVALID_PARAM;
+    }
+    const auto *vsr = trueHDR ? nullptr : static_cast<const NVEncNVSDKNGXParamVSR *>(param);
+    const bool reload = !ngx.loaded
+        || ngx.src.width != (unsigned)rectSrc->right || ngx.src.height != (unsigned)rectSrc->bottom
+        || ngx.dst.width != (unsigned)rectDst->right || ngx.dst.height != (unsigned)rectDst->bottom
+        || (vsr && (ngx.vsr.quality != vsr->quality || ngx.vsr.modelStrength != vsr->modelStrength));
     if (reload) {
-        vsr.loaded = false;
+        ngx.loaded = false;
     }
 
-    NvCV_Status status = NvVFX_SetCudaStream(effect, NVVFX_CUDA_STREAM, vsr.stream);
+    NvCV_Status status = NvVFX_SetCudaStream(effect, NVVFX_CUDA_STREAM, ngx.stream);
     if (status == NVCV_SUCCESS) {
-        status = NvCVImage_Init(&vsr.src, rectSrc->right, rectSrc->bottom, srcPitch, const_cast<void *>(srcDevPtr),
+        status = NvCVImage_Init(&ngx.src, rectSrc->right, rectSrc->bottom, srcPitch, const_cast<void *>(srcDevPtr),
             NVCV_RGBA, NVCV_U8, NVCV_CHUNKY, NVCV_GPU);
     }
     if (status == NVCV_SUCCESS) {
-        status = NvCVImage_Init(&vsr.dst, rectDst->right, rectDst->bottom, dstPitch, dstDevPtr,
-            NVCV_RGBA, NVCV_U8, NVCV_CHUNKY, NVCV_GPU);
+        // TrueHDR は出力画像の形式で RGB10A2 を指定する。
+        status = NvCVImage_Init(&ngx.dst, rectDst->right, rectDst->bottom, dstPitch, dstDevPtr,
+            trueHDR ? NVCV_RGB10A2 : NVCV_RGBA, trueHDR ? NVCV_P32 : NVCV_U8, NVCV_CHUNKY, NVCV_GPU);
     }
     if (status == NVCV_SUCCESS) {
-        status = NvVFX_SetImage(effect, NVVFX_INPUT_IMAGE, &vsr.src);
+        status = NvVFX_SetImage(effect, NVVFX_INPUT_IMAGE, &ngx.src);
     }
     if (status == NVCV_SUCCESS) {
-        status = NvVFX_SetImage(effect, NVVFX_OUTPUT_IMAGE, &vsr.dst);
+        status = NvVFX_SetImage(effect, NVVFX_OUTPUT_IMAGE, &ngx.dst);
+    }
+    if (status == NVCV_SUCCESS && trueHDR) {
+        status = setTrueHDRParams(effect, *static_cast<const NVEncNVSDKNGXParamTrueHDR *>(param));
+    }
+    if (status == NVCV_SUCCESS && reload && vsr) {
+        status = NvVFX_SetU32(effect, "QualityLevel", vsr->quality);
+        if (status == NVCV_SUCCESS) {
+            status = NvVFX_SetF32(effect, NVVFX_STRENGTH, vsr->modelStrength);
+        }
+    }
+    if (status == NVCV_SUCCESS && reload) {
+        status = NvVFX_Load(effect);
     }
     if (status != NVCV_SUCCESS) {
-        vsr.loaded = false;
+        ngx.loaded = false;
         return err_to_rgy(status);
     }
-
-    if (reload) {
-        status = NvVFX_SetU32(effect, "QualityLevel", settings.quality);
-        if (status == NVCV_SUCCESS) {
-            status = NvVFX_SetF32(effect, NVVFX_STRENGTH, settings.modelStrength);
-        }
-        if (status == NVCV_SUCCESS) {
-            status = NvVFX_Load(effect);
-        }
-        if (status != NVCV_SUCCESS) {
-            return err_to_rgy(status);
-        }
-        vsr.settings = settings;
-        vsr.loaded = true;
+    if (vsr) {
+        ngx.vsr = *vsr;
     }
+    ngx.loaded = true;
     return err_to_rgy(NvVFX_Run(effect, 0));
 }

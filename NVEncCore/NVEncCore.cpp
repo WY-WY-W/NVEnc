@@ -3325,11 +3325,8 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
         }
     }
 
-#if !(defined(_WIN32) || defined(_WIN64))
-    if (inputParam->vppnv.ngxTrueHDR.enable) {
-        PrintMes(RGY_LOG_ERROR, _T("ngx-truehdr is not supported on Linux.\n"));
-        return RGY_ERR_UNSUPPORTED;
-    }
+#if defined(_WIN32) || defined(_WIN64)
+#else
 #if ENABLE_NVVFX
     if (useNVVFX(inputParam) || useNVNGX(inputParam)) {
         const auto err = initNvvfxLibrary(inputParam->ctrl.pythonPath, m_pLog.get());
@@ -3338,7 +3335,7 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
         }
     }
 #endif //#if ENABLE_NVVFX
-#endif //#if !(defined(_WIN32) || defined(_WIN64))
+#endif //#if defined(_WIN32) || defined(_WIN64)
 
     std::vector<VppType> filterPipeline = InitFiltersCreateVppList(inputParam, cspConvRequired, cropRequired, resizeRequired);
     //読み込み時のcrop
@@ -3538,6 +3535,12 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
     m_normalizeFilterCsp = filterCsp;
     m_stPicStruct = picstruct_rgy_to_enc(inputFrame.picstruct);
     m_encVUI = inputParam->common.out_vui;
+#if defined(_WIN32) || defined(_WIN64)
+#else
+    if (inputParam->vppnv.ngxTrueHDR.enable) {
+        m_encVUI.setIfUnset(VuiFiltered);
+    }
+#endif //#if defined(_WIN32) || defined(_WIN64)
     if (m_rgbAsYUV444) {
         m_encVUI.descriptpresent = 1;
         if (m_encVUI.matrix == RGY_MATRIX_UNSPECIFIED) m_encVUI.matrix = RGY_MATRIX_AUTO;

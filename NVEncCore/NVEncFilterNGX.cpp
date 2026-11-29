@@ -49,6 +49,14 @@ tstring NVEncFilterParamNGXTrueHDR::print() const {
 #if ENABLE_NVSDKNGX
 #include "rgy_device.h"
 
+#if defined(_WIN32) || defined(_WIN64)
+#else
+cudaError_t runNvvfxRGB10A2ToP010(
+    const uint8_t *rgb, int rgbPitch,
+    uint8_t *y, uint8_t *uv, int dstPitch,
+    int width, int height, bool fullrange, cudaStream_t stream);
+#endif //#if defined(_WIN32) || defined(_WIN64)
+
 NVEncNVSDKNGXFuncs::NVEncNVSDKNGXFuncs() :
 #if defined(_WIN32) || defined(_WIN64)
     hModule(),
@@ -112,6 +120,8 @@ NVEncFilterNGX::NVEncFilterNGX() :
 #if defined(_WIN32) || defined(_WIN64)
     m_ngxTextIn(),
     m_ngxTextOut(),
+#else
+    m_trueHDRP010(),
 #endif //#if defined(_WIN32) || defined(_WIN64)
     m_srcColorspace(),
     m_dstColorspace()
@@ -287,9 +297,14 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
         m_srcCrop = std::move(filter);
         AddMessage(RGY_LOG_DEBUG, _T("created %s.\n"), m_srcCrop->GetInputMessage().c_str());
     }
-    // DX11テクスチャは不要
-
-    // DX11テクスチャは不要
+#if defined(_WIN32) || defined(_WIN64)
+#else
+    const bool trueHDR = getNGXFeature() == NVSDK_NVX_TRUEHDR;
+    if (trueHDR && ((pParam->frameOut.width & 1) || (pParam->frameOut.height & 1))) {
+        AddMessage(RGY_LOG_ERROR, _T("The TrueHDR P010 conversion requires even dimensions.\n"));
+        return RGY_ERR_INVALID_PARAM;
+    }
+#endif //#if defined(_WIN32) || defined(_WIN64)
 
     if (!m_dstCrop
         || m_dstCrop->GetFilterParam()->frameOut.width != pParam->frameOut.width
@@ -300,7 +315,14 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
         paramCrop->frameIn = pParam->frameOut;
         paramCrop->frameIn.csp = m_ngxCspOut;
         paramCrop->frameOut = pParam->frameOut;
+#if defined(_WIN32) || defined(_WIN64)
         paramCrop->frameOut.csp = RGY_CSP_RGB_F32;
+#else
+        if (trueHDR) {
+            paramCrop->frameIn.csp = RGY_CSP_P010;
+        }
+        paramCrop->frameOut.csp = trueHDR ? RGY_CSP_YUV444_16 : RGY_CSP_RGB_F32;
+#endif //#if defined(_WIN32) || defined(_WIN64)
         paramCrop->baseFps = pParam->baseFps;
         paramCrop->frameIn.mem_type = RGY_MEM_TYPE_GPU;
         paramCrop->frameOut.mem_type = RGY_MEM_TYPE_GPU;
@@ -312,6 +334,18 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
         m_dstCrop = std::move(filter);
         AddMessage(RGY_LOG_DEBUG, _T("created %s.\n"), m_dstCrop->GetInputMessage().c_str());
 
+#if defined(_WIN32) || defined(_WIN64)
+#else
+        if (trueHDR) {
+            auto p010 = std::make_unique<CUFrameBuf>();
+            sts = p010->alloc(paramCrop->frameIn.width, paramCrop->frameIn.height, RGY_CSP_P010, true);
+            if (sts != RGY_ERR_NONE) {
+                AddMessage(RGY_LOG_ERROR, _T("Failed to allocate P010 for TrueHDR: %s.\n"), get_err_mes(sts));
+                return sts;
+            }
+            m_trueHDRP010 = std::move(p010);
+        }
+#endif //#if defined(_WIN32) || defined(_WIN64)
         m_ngxFrameBufOut = std::make_unique<CUFrameBuf>();
         sts = m_ngxFrameBufOut->alloc(m_dstCrop->GetFilterParam()->frameIn.width, m_dstCrop->GetFilterParam()->frameIn.height, m_ngxCspOut);
         if (sts != RGY_ERR_NONE) {
@@ -327,6 +361,7 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
         VppColorspace colorspace;
         colorspace.enable = true;
         if (getNGXFeature() == NVSDK_NVX_TRUEHDR) {
+#if defined(_WIN32) || defined(_WIN64)
             // TrueHDRの出力DXGI_FORMAT_R16G16B16A16_FLOATはLinearRGBになっている
             // LinearRGBからBT.2020に変換する
             if (inChromaFmt == RGY_CHROMAFMT_RGB || inChromaFmt == RGY_CHROMAFMT_RGB_PACKED) {
@@ -334,6 +369,12 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
             } else {
                 colorspace.convs.push_back(ColorspaceConv(vui.to(RGY_MATRIX_RGB).to(RGY_TRANSFER_LINEAR), vui.to(RGY_MATRIX_BT2020_NCL).to(RGY_TRANSFER_ST2084).to(RGY_PRIM_BT2020)));
             }
+#else
+            // RGB10A2 は既に PQ で符号化されているため、P010 への変換後もそのまま使用する。
+            auto hdr = vui.to(RGY_MATRIX_BT2020_NCL).to(RGY_TRANSFER_ST2084).to(RGY_PRIM_BT2020);
+            hdr.colorrange = RGY_COLORRANGE_LIMITED;
+            colorspace.convs.push_back(ColorspaceConv(hdr, hdr));
+#endif //#if defined(_WIN32) || defined(_WIN64)
         } else {
             // DXGI_FORMAT_R8G8B8A8_UNORMのRGBから変換する
             colorspace.convs.push_back(ColorspaceConv(vui.to(RGY_MATRIX_RGB), vui));
@@ -496,12 +537,29 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
         }
     }
 #endif
-    // m_ngxFrameBufOut -> dstCropOut
+    auto *dstCropIn = &m_ngxFrameBufOut->frame;
+#if defined(_WIN32) || defined(_WIN64)
+#else
+    if (m_trueHDRP010) {
+        // PQ の BT.2020 RGB10A2 からリミテッドレンジの P010 に変換する。
+        auto& p010 = m_trueHDRP010->frame;
+        copyFramePropWithoutRes(&p010, pInputFrame);
+        const auto uv = getPlane(&p010, RGY_PLANE_C);
+        sts = err_to_rgy(runNvvfxRGB10A2ToP010(dstCropIn->ptr[0], dstCropIn->pitch[0],
+            p010.ptr[0], uv.ptr[0], p010.pitch[0], p010.width, p010.height, false, stream));
+        if (sts != RGY_ERR_NONE) {
+            AddMessage(RGY_LOG_ERROR, _T("Failed to convert TrueHDR output to P010: %s.\n"), get_err_mes(sts));
+            return sts;
+        }
+        dstCropIn = &p010;
+    }
+#endif //#if defined(_WIN32) || defined(_WIN64)
+    // dstCropIn -> dstCropOut
     RGYFrameInfo *dstCropOut = nullptr;
     {
         int filterOutputNum = 0;
         RGYFrameInfo *outInfo[1] = { nullptr };
-        auto sts_filter = m_dstCrop->filter(&m_ngxFrameBufOut->frame, (RGYFrameInfo **)&outInfo, &filterOutputNum, stream);
+        auto sts_filter = m_dstCrop->filter(dstCropIn, (RGYFrameInfo **)&outInfo, &filterOutputNum, stream);
         dstCropOut = outInfo[0];
         if (dstCropOut == nullptr || filterOutputNum != 1) {
             AddMessage(RGY_LOG_ERROR, _T("Unknown behavior \"%s\".\n"), m_srcColorspace->name().c_str());
@@ -537,6 +595,8 @@ void NVEncFilterNGX::close() {
 #if defined(_WIN32) || defined(_WIN64)
     m_ngxTextIn.reset();
     m_ngxTextOut.reset();
+#else
+    m_trueHDRP010.reset();
 #endif //#if defined(_WIN32) || defined(_WIN64)
     m_ngxFrameBufOut.reset();
     m_nvsdkNGX.reset();
@@ -610,8 +670,7 @@ NVEncFilterNGXTrueHDR::NVEncFilterNGXTrueHDR() : NVEncFilterNGX(), m_vuiOut(), m
 NVEncFilterNGXTrueHDR::~NVEncFilterNGXTrueHDR() {
 }
 
-RGY_ERR NVEncFilterNGXTrueHDR::checkParam([[maybe_unused]] const NVEncFilterParam *param) {
-#if defined(_WIN32) || defined(_WIN64)
+RGY_ERR NVEncFilterNGXTrueHDR::checkParam(const NVEncFilterParam *param) {
     auto prm = dynamic_cast<const NVEncFilterParamNGXTrueHDR*>(param);
     if (!prm) {
         AddMessage(RGY_LOG_ERROR, _T("Invalid parameter type.\n"));
@@ -634,9 +693,6 @@ RGY_ERR NVEncFilterNGXTrueHDR::checkParam([[maybe_unused]] const NVEncFilterPara
         return RGY_ERR_INVALID_PARAM;
     }
     return RGY_ERR_NONE;
-#else
-    return RGY_ERR_UNSUPPORTED;
-#endif //#if defined(_WIN32) || defined(_WIN64)
 }
 
 void NVEncFilterNGXTrueHDR::setNGXParam(const NVEncFilterParam *param) {
@@ -648,10 +704,14 @@ void NVEncFilterNGXTrueHDR::setNGXParam(const NVEncFilterParam *param) {
     m_paramTrueHDR.maxLuminance = prm->trueHDR.maxLuminance;
 
     m_ngxCspIn = RGY_CSP_RGB32;
-    m_ngxCspOut = RGY_CSP_RGBA_FP16_P;
 #if defined(_WIN32) || defined(_WIN64)
+    m_ngxCspOut = RGY_CSP_RGBA_FP16_P;
     m_dxgiformatIn = DXGI_FORMAT_R8G8B8A8_UNORM;
     m_dxgiformatOut = DXGI_FORMAT_R16G16B16A16_FLOAT;
+#else
+    // RGB10A2 は RGB32 と同じ 4 バイト幅のバッファを使用する。
+    m_ngxCspOut = RGY_CSP_RGB32;
+    m_vuiOut.colorrange = RGY_COLORRANGE_LIMITED;
 #endif //#if defined(_WIN32) || defined(_WIN64)
 }
 

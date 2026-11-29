@@ -107,6 +107,8 @@ protected:
 #if defined(_WIN32) || defined(_WIN64)
 	std::unique_ptr<CUDADX11Texture> m_ngxTextIn;
 	std::unique_ptr<CUDADX11Texture> m_ngxTextOut;
+#else
+	std::unique_ptr<CUFrameBuf> m_trueHDRP010;
 #endif //#if defined(_WIN32) || defined(_WIN64)
 	std::unique_ptr<NVEncFilter> m_srcColorspace;
 	std::unique_ptr<NVEncFilter> m_dstColorspace;

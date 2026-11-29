@@ -4221,7 +4221,9 @@ Overlay image on top of base video.
 AI enhanced SDR to HDR conversion using RTX Video SDK. Output will be converted to colormatrix bt.2020.
 Adding ```--colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084``` is recommended.
 
-Requires Turing GPUs or later, and requires driver version 550.58 or higher. Supported on Windows system only.
+On Windows, requires a Turing or newer GPU and driver version 550.58 or later.
+
+On Linux x86-64, requires NVIDIA Video Effects SDK with TrueHDR and driver version 570 or later. Install the runtime with `python3 -m pip install nvidia-vfx==0.2.0.0`. The library search order is `NV_VIDEO_EFFECTS_PATH` (`USE_APP_PATH` for the executable directory), `/usr/local/VideoFX/lib`, the wheel found via `--python`, then `LD_LIBRARY_PATH`. Use `--output-depth 10` to encode the output as HDR10 (BT.2020/PQ, limited range).
 
 Default paramters are based on the values on [the link](https://www.reddit.com/r/nvidia/comments/1b03yfg/rtx_hdr_paper_white_gamma_reference_settings/). Please note that the parameter range for contrast and saturation differs from the link, you will need to add "+100" for ```contrast``` and ```saturation``` written in the link.
 

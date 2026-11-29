@@ -4283,7 +4283,9 @@ Contrast Adaptive Sharpeningフィルタ。デフォルトでは輝度へ適用�
 ### --vpp-ngx-truehdr [&lt;param1&gt;=&lt;value1&gt;][,&lt;param2&gt;=&lt;value2&gt;],...  
 RTX Video SDKを使用したAIベースのSDR→HDR変換を行う。出力はcolormatrix BT.2020に変換される。合わせて ```--colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084``` の指定を推奨。
 
-Turing以降のGPUかつ、Windows x64版で550.58以降のドライバが必要。
+Windows x64版では、Turing以降のGPUと550.58以降のドライバが必要。
+
+Linux x86-64版では、TrueHDRを含むNVIDIA Video Effects SDKと570以降のドライバが必要。`python3 -m pip install nvidia-vfx==0.2.0.0`でランタイムをインストールできる。ライブラリは `NV_VIDEO_EFFECTS_PATH`（`USE_APP_PATH` は実行ファイルのディレクトリ）、`/usr/local/VideoFX/lib`、`--python` で検出したwheel、`LD_LIBRARY_PATH` の順に検索する。HDR10（BT.2020/PQ、リミテッドレンジ）でエンコードするには `--output-depth 10` を指定する。
 
 デフォルト値は[リンク先](https://www.reddit.com/r/nvidia/comments/1b03yfg/rtx_hdr_paper_white_gamma_reference_settings/)の値。なお、　```contrast``` と ```saturation``` の値は、リンク先表記とは値の範囲にずれがあり、それぞれ "+100" して設定する必要があります。
 

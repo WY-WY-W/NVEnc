@@ -354,9 +354,12 @@ tstring encoder_help() {
     }
     if (ENABLE_NVSDKNGX) {
         vppHelp += strsprintf(_T("\n  [color] Color adjustment\n   --vpp-ngx-truehdr [<param1>=<value>][,<param2>=<value>][...]\n     Convert SDR to HDR with NVIDIA NGX.\n")
-#if !(defined(_WIN32) || defined(_WIN64))
-            _T("     This filter requires Windows.\n")
-#endif //#if !(defined(_WIN32) || defined(_WIN64))
+#if defined(_WIN32) || defined(_WIN64)
+#else
+            _T("     Linux x86-64: NVIDIA VFX TrueHDR with driver 570 or later.\n")
+            _T("     Runtime: python3 -m pip install nvidia-vfx==0.2.0.0\n")
+            _T("     Use --output-depth 10 for HDR10 output (BT.2020/PQ, limited range).\n")
+#endif //#if defined(_WIN32) || defined(_WIN64)
             _T("    params\n")
             _T("      contrast=<int> Difference between dark and light areas. (default: %d)\n")
             _T("      saturation=<int> Color intensity. (default: %d)\n")
