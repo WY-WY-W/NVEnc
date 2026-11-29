@@ -33,6 +33,9 @@
 #include "NVEncFilterParam.h"
 #include "NVEncFilterD3D11.h"
 #include "NVEncFilterColorspace.h"
+#if !(defined(_WIN32) || defined(_WIN64))
+#include "rgy_filesystem.h"
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
 #include "NVEncFilterNGX.h"
 
 tstring NVEncFilterParamNGXVSR::print() const {
@@ -47,7 +50,9 @@ tstring NVEncFilterParamNGXTrueHDR::print() const {
 #include "rgy_device.h"
 
 NVEncNVSDKNGXFuncs::NVEncNVSDKNGXFuncs() :
+#if defined(_WIN32) || defined(_WIN64)
     hModule(),
+#endif //#if defined(_WIN32) || defined(_WIN64)
     fcreate(nullptr),
     finit(nullptr),
     fdelete(nullptr),
@@ -58,6 +63,7 @@ NVEncNVSDKNGXFuncs::~NVEncNVSDKNGXFuncs() {
 }
 
 RGY_ERR NVEncNVSDKNGXFuncs::load() {
+#if defined(_WIN32) || defined(_WIN64)
     hModule = RGY_LOAD_LIBRARY(NVENC_NVSDKNGX_MODULENAME);
     if (!hModule) {
         return RGY_ERR_NULL_PTR;
@@ -76,13 +82,21 @@ RGY_ERR NVEncNVSDKNGXFuncs::load() {
     LOAD_PROC(fdelete,           NVEncNVSDKNGXDelete);
     LOAD_PROC(fprocFrame,        NVEncNVSDKNGXProcFrame);
 #undef LOAD_PROC
+#else
+    fcreate = NVEncNVSDKNGXCreate;
+    finit = NVEncNVSDKNGXInit;
+    fdelete = NVEncNVSDKNGXDelete;
+    fprocFrame = NVEncNVSDKNGXProcFrame;
+#endif //#if defined(_WIN32) || defined(_WIN64)
     return RGY_ERR_NONE;
 }
 void NVEncNVSDKNGXFuncs::close() {
+#if defined(_WIN32) || defined(_WIN64)
     if (hModule) {
         RGY_FREE_LIBRARY(hModule);
         hModule = nullptr;
     }
+#endif //#if defined(_WIN32) || defined(_WIN64)
 }
 
 NVEncFilterNGX::NVEncFilterNGX() :
@@ -90,14 +104,21 @@ NVEncFilterNGX::NVEncFilterNGX() :
     m_nvsdkNGX(unique_nvsdkngx_handle(nullptr, nullptr)),
     m_ngxCspIn(RGY_CSP_NA),
     m_ngxCspOut(RGY_CSP_NA),
+#if defined(_WIN32) || defined(_WIN64)
     m_dxgiformatIn(DXGI_FORMAT_UNKNOWN),
     m_dxgiformatOut(DXGI_FORMAT_UNKNOWN),
+#endif //#if defined(_WIN32) || defined(_WIN64)
     m_ngxFrameBufOut(),
+#if defined(_WIN32) || defined(_WIN64)
     m_ngxTextIn(),
     m_ngxTextOut(),
+#endif //#if defined(_WIN32) || defined(_WIN64)
     m_srcColorspace(),
-    m_dstColorspace(),
-    m_dx11(nullptr) {
+    m_dstColorspace()
+#if defined(_WIN32) || defined(_WIN64)
+    , m_dx11(nullptr)
+#endif //#if defined(_WIN32) || defined(_WIN64)
+{
     m_name = _T("nvsdk-ngx");
 }
 NVEncFilterNGX::~NVEncFilterNGX() {
@@ -145,22 +166,35 @@ RGY_ERR NVEncFilterNGX::initNGX(shared_ptr<NVEncFilterParam> pParam, shared_ptr<
     AddMessage(RGY_LOG_DEBUG, _T("GPU CC: %d.%d.\n"),
         prm->compute_capability.first, prm->compute_capability.second);
 
+#if defined(_WIN32) || defined(_WIN64)
     m_dx11 = prm->dx11;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 
     if (!m_func) {
         m_func = std::make_unique<NVEncNVSDKNGXFuncs>();
+#if defined(_WIN32) || defined(_WIN64)
         if ((sts = m_func->load()) != RGY_ERR_NONE) {
             AddMessage(RGY_LOG_ERROR, _T("Cannot load dll %s: %s.\n"), NVENC_NVSDKNGX_MODULENAME, get_err_mes(sts));
             return RGY_ERR_NULL_PTR;
         }
         AddMessage(RGY_LOG_DEBUG, _T("Loaded dll %s.\n"), NVENC_NVSDKNGX_MODULENAME);
+#else
+        m_func->load();
+#endif //#if defined(_WIN32) || defined(_WIN64)
 
         NVEncNVSDKNGXHandle ngxHandle = nullptr;
         if ((sts = m_func->fcreate(&ngxHandle, getNGXFeature())) != RGY_ERR_NONE) {
             AddMessage(RGY_LOG_ERROR, _T("Failed to create NVSDK NGX handle: %s.\n"), get_err_mes(sts));
             // RGY_LOAD_LIBRARYを使用して、nvngx_xxx.dll がロードできるかを確認する
             // できなければ、エラーを返す
-            auto hModule = RGY_LOAD_LIBRARY(NVENC_NVSDKNGX_DLL_NAME[getNGXFeature()]);
+            const auto *library = NVENC_NVSDKNGX_DLL_NAME[getNGXFeature()];
+#if defined(_WIN32) || defined(_WIN64)
+            auto hModule = RGY_LOAD_LIBRARY(library);
+#else
+            extern char *g_nvVFXSDKPath;
+            const auto path = g_nvVFXSDKPath ? PathCombineS(g_nvVFXSDKPath, library) : tstring(library);
+            auto hModule = RGY_LOAD_LIBRARY(path.c_str());
+#endif //#if defined(_WIN32) || defined(_WIN64)
             if (hModule) {
                 RGY_FREE_LIBRARY(hModule);
                 hModule = nullptr;
@@ -413,8 +447,19 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
         AddMessage(RGY_LOG_ERROR, _T("unsupported csp, must have only 1 plane.\n"));
         return RGY_ERR_UNSUPPORTED;
     }
+#if defined(_WIN32) || defined(_WIN64)
     const int srcBpp = (m_dxgiformatIn == DXGI_FORMAT_R8G8B8A8_UNORM) ? 4 : 4; // VSR/TrueHDR入力はRGBA8
     const int dstBpp = (m_dxgiformatOut == DXGI_FORMAT_R16G16B16A16_FLOAT) ? 8 : 4;
+#else
+    const int srcBpp = 4;
+    const int dstBpp = 4;
+    // 前後の色変換と同じCUDAストリームで処理する。
+    sts = m_func->finit(m_nvsdkNGX.get(), -1, nullptr, stream);
+    if (sts != RGY_ERR_NONE) {
+        AddMessage(RGY_LOG_ERROR, _T("Failed to set CUDA stream: %s.\n"), get_err_mes(sts));
+        return sts;
+    }
+#endif //#if defined(_WIN32) || defined(_WIN64)
     sts = m_func->fprocFrame(
         m_nvsdkNGX.get(),
         &rectDst,
@@ -428,7 +473,7 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
         AddMessage(RGY_LOG_ERROR, _T("Failed to process frame: %s.\n"), get_err_mes(sts));
         return sts;
     }
-#else // for debug
+#elif defined(_WIN32) || defined(_WIN64) // for debug
     // cudaMemcpy2DAsyncでngxFrameBufInからm_ngxFrameBufOutにコピーする
     // ngxFrameBufIn -> m_ngxFrameBufOut
     {
@@ -486,13 +531,17 @@ void NVEncFilterNGX::close() {
     m_dstColorspace.reset();
     m_srcCrop.reset();
     m_dstCrop.reset();
+#if defined(_WIN32) || defined(_WIN64)
     m_ngxTextIn.reset();
     m_ngxTextOut.reset();
+#endif //#if defined(_WIN32) || defined(_WIN64)
     m_ngxFrameBufOut.reset();
     m_nvsdkNGX.reset();
     m_func.reset();
     m_frameBuf.clear();
+#if defined(_WIN32) || defined(_WIN64)
     m_dx11 = nullptr;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 }
 
 NVEncFilterNGXVSR::NVEncFilterNGXVSR() : NVEncFilterNGX(), m_paramVSR() {
@@ -539,8 +588,10 @@ void NVEncFilterNGXVSR::setNGXParam(const NVEncFilterParam *param) {
 
     m_ngxCspIn = RGY_CSP_RGB32;
     m_ngxCspOut = RGY_CSP_RGB32;
+#if defined(_WIN32) || defined(_WIN64)
     m_dxgiformatIn = DXGI_FORMAT_R8G8B8A8_UNORM;
     m_dxgiformatOut = DXGI_FORMAT_R8G8B8A8_UNORM;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 }
 
 NVEncFilterNGXTrueHDR::NVEncFilterNGXTrueHDR() : NVEncFilterNGX(), m_vuiOut(), m_paramTrueHDR() {
@@ -550,7 +601,8 @@ NVEncFilterNGXTrueHDR::NVEncFilterNGXTrueHDR() : NVEncFilterNGX(), m_vuiOut(), m
 NVEncFilterNGXTrueHDR::~NVEncFilterNGXTrueHDR() {
 }
 
-RGY_ERR NVEncFilterNGXTrueHDR::checkParam(const NVEncFilterParam *param) {
+RGY_ERR NVEncFilterNGXTrueHDR::checkParam([[maybe_unused]] const NVEncFilterParam *param) {
+#if defined(_WIN32) || defined(_WIN64)
     auto prm = dynamic_cast<const NVEncFilterParamNGXTrueHDR*>(param);
     if (!prm) {
         AddMessage(RGY_LOG_ERROR, _T("Invalid parameter type.\n"));
@@ -573,6 +625,9 @@ RGY_ERR NVEncFilterNGXTrueHDR::checkParam(const NVEncFilterParam *param) {
         return RGY_ERR_INVALID_PARAM;
     }
     return RGY_ERR_NONE;
+#else
+    return RGY_ERR_UNSUPPORTED;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 }
 
 void NVEncFilterNGXTrueHDR::setNGXParam(const NVEncFilterParam *param) {
@@ -585,8 +640,10 @@ void NVEncFilterNGXTrueHDR::setNGXParam(const NVEncFilterParam *param) {
 
     m_ngxCspIn = RGY_CSP_RGB32;
     m_ngxCspOut = RGY_CSP_RGBA_FP16_P;
+#if defined(_WIN32) || defined(_WIN64)
     m_dxgiformatIn = DXGI_FORMAT_R8G8B8A8_UNORM;
     m_dxgiformatOut = DXGI_FORMAT_R16G16B16A16_FLOAT;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 }
 
 #else

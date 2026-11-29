@@ -3325,14 +3325,20 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
         }
     }
 
-#if ENABLE_NVVFX && !(defined(_WIN32) || defined(_WIN64))
+#if !(defined(_WIN32) || defined(_WIN64))
+    if (inputParam->vppnv.ngxTrueHDR.enable) {
+        PrintMes(RGY_LOG_ERROR, _T("ngx-truehdr is not supported on Linux.\n"));
+        return RGY_ERR_UNSUPPORTED;
+    }
+#if ENABLE_NVVFX
     if (useNVVFX(inputParam) || useNVNGX(inputParam)) {
         const auto err = initNvvfxLibrary(inputParam->ctrl.pythonPath, m_pLog.get());
         if (err != RGY_ERR_NONE) {
             return err;
         }
     }
-#endif //#if ENABLE_NVVFX && !(defined(_WIN32) || defined(_WIN64))
+#endif //#if ENABLE_NVVFX
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
 
     std::vector<VppType> filterPipeline = InitFiltersCreateVppList(inputParam, cspConvRequired, cropRequired, resizeRequired);
     //読み込み時のcrop

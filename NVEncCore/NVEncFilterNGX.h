@@ -38,7 +38,9 @@
 #include "NVEncNVSDKNGX.h"
 
 struct NVEncNVSDKNGXFuncs {
+#if defined(_WIN32) || defined(_WIN64)
 	HMODULE hModule;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 	decltype(NVEncNVSDKNGXCreate) *fcreate;
 	decltype(NVEncNVSDKNGXInit)   *finit;
 	decltype(NVEncNVSDKNGXDelete) *fdelete;
@@ -97,17 +99,23 @@ protected:
 	unique_nvsdkngx_handle m_nvsdkNGX;
 	RGY_CSP m_ngxCspIn;
 	RGY_CSP m_ngxCspOut;
+#if defined(_WIN32) || defined(_WIN64)
 	DXGI_FORMAT m_dxgiformatIn;
 	DXGI_FORMAT m_dxgiformatOut;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 	std::unique_ptr<CUFrameBuf> m_ngxFrameBufOut;
+#if defined(_WIN32) || defined(_WIN64)
 	std::unique_ptr<CUDADX11Texture> m_ngxTextIn;
 	std::unique_ptr<CUDADX11Texture> m_ngxTextOut;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 	std::unique_ptr<NVEncFilter> m_srcColorspace;
 	std::unique_ptr<NVEncFilter> m_dstColorspace;
 	std::unique_ptr<NVEncFilter> m_srcCrop;
 	std::unique_ptr<NVEncFilter> m_dstCrop;
 
+#if defined(_WIN32) || defined(_WIN64)
 	DeviceDX11 *m_dx11;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 };
 
 class NVEncFilterNGXVSR : public NVEncFilterNGX {

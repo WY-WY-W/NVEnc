@@ -945,6 +945,7 @@ if have_nvvfx
   nvencsdk_sources += files(
     'NVEncSDK/Common/src/NVVideoEffectsProxy.cpp',
     'NVEncSDK/Common/src/nvCVImageProxy.cpp',
+    'NVEncNVSDKNGX/NVEncNVSDKNGXLinux.cpp',
   )
 endif
 
