@@ -31,7 +31,7 @@ jobs:
     env:
       DOCKER_IMAGE: ${{ matrix.dockerimg }}
       PKG_TYPE: ${{ matrix.pkgtype }}
-      BASE_IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/nvenc-build
+      BASE_IMAGE_REPO: ghcr.io/rigaya/nvenc-build
       FFMPEG_PREFIX: /opt/build_scripts/ffmpeg_dll/build_dll/x64/build
       VMAF_PREFIX: /opt/build_scripts/ffmpeg_dll/x64/build
       NVENC_HEADER_DIR: /opt/nvenc_headers
