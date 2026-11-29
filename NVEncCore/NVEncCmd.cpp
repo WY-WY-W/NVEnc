@@ -358,7 +358,8 @@ tstring encoder_help() {
 #else
             _T("     Linux x86-64: NVIDIA VFX TrueHDR with driver 570 or later.\n")
             _T("     Runtime: python3 -m pip install nvidia-vfx==0.2.0.0\n")
-            _T("     Use --output-depth 10 for HDR10 output (BT.2020/PQ, limited range).\n")
+            _T("     For HDR10, use --output-depth 10 and specify:\n")
+            _T("       --colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084\n")
 #endif //#if defined(_WIN32) || defined(_WIN64)
             _T("    params\n")
             _T("      contrast=<int> Difference between dark and light areas. (default: %d)\n")
