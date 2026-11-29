@@ -3505,6 +3505,8 @@ nppc64_11.dll, nppif64_11.dll, nppig64_11.dllをNVEncC64と同じフォルダに
 
       x86_64 Linux では NVIDIA VFX の VideoSuperRes を使用する。`python3 -m pip install nvidia-vfx==0.2.0.0` でランタイムをインストールする。Turing 世代以降の GPU（モード 21 と 23 は Ampere 世代以降）と、[対応する NVIDIA Linux ドライバ](https://docs.nvidia.com/maxine/vfx/1.3.0/Filters/VideoSuperResolution.html)（各系統で 570.190、580.82、590.44 以降）が必要。 ランタイムは `NV_VIDEO_EFFECTS_PATH`（ライブラリのディレクトリ、または実行ファイルのディレクトリを示す `USE_APP_PATH`）、`/usr/local/VideoFX/lib`、[`--python`](#--python-string)（既定値 `python3`）で見つけた `nvvfx/libs`、システムのライブラリ検索パス（`LD_LIBRARY_PATH`）の順に検索する。
 
+      `nvidia-vfx==0.2.0.0` では、ドライバ 580.196.07 の NGX ユーザー空間ライブラリで動作を確認。Colab のドライバ 580.82.07 に付属する NGX ライブラリでは wheel 内のエフェクトの署名検証に失敗する。この環境では、専用ディレクトリに `libnvidia-ngx.so.580.196.07` と、それを指す `libnvidia-ngx.so.1` のシンボリックリンクを置き、そのディレクトリを `LD_LIBRARY_PATH` の先頭に指定する。
+
       - 追加パラメータ
         - vsr-quality=&lt;int&gt;  
           ngx-vsrで使用するモデル/モードの選択。 (NVIDIAのパラメータ名は "QualityLevel"、デフォルト=1, 0, 1 - 4, 8 - 19, 21, 23)
@@ -4286,6 +4288,8 @@ RTX Video SDKを使用したAIベースのSDR→HDR変換を行う。出力はco
 Windows x64版では、Turing以降のGPUと550.58以降のドライバが必要。
 
 Linux x86-64版では、TrueHDRを含むNVIDIA Video Effects SDKと570以降のドライバが必要。`python3 -m pip install nvidia-vfx==0.2.0.0`でランタイムをインストールできる。ライブラリは `NV_VIDEO_EFFECTS_PATH`（`USE_APP_PATH` は実行ファイルのディレクトリ）、`/usr/local/VideoFX/lib`、`--python` で検出したwheel、`LD_LIBRARY_PATH` の順に検索する。HDR10（リミテッドレンジ）でエンコードするには `--output-depth 10` と `--colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084` の指定を推奨。
+
+`nvidia-vfx==0.2.0.0` では、ドライバ 580.196.07 の NGX ユーザー空間ライブラリで動作を確認。Colab のドライバ 580.82.07 に付属する NGX ライブラリでは wheel 内のエフェクトの署名検証に失敗する。この環境では、専用ディレクトリに `libnvidia-ngx.so.580.196.07` と、それを指す `libnvidia-ngx.so.1` のシンボリックリンクを置き、そのディレクトリを `LD_LIBRARY_PATH` の先頭に指定する。
 
 デフォルト値は[リンク先](https://www.reddit.com/r/nvidia/comments/1b03yfg/rtx_hdr_paper_white_gamma_reference_settings/)の値。なお、　```contrast``` と ```saturation``` の値は、リンク先表記とは値の範囲にずれがあり、それぞれ "+100" して設定する必要があります。
 

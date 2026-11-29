@@ -515,6 +515,13 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
     );
     if (sts != RGY_ERR_NONE) {
         AddMessage(RGY_LOG_ERROR, _T("Failed to process frame: %s.\n"), get_err_mes(sts));
+#if defined(_WIN32) || defined(_WIN64)
+#else
+        if (sts == RGY_ERR_NVCV_FEATURENOTFOUND) {
+            AddMessage(RGY_LOG_ERROR, _T("Check the Linux NGX library (libnvidia-ngx.so.1) used by nvidia-vfx.\n")
+                _T("nvidia-vfx 0.2.0.0 works with NGX userspace from driver 580.196.07.\n"));
+        }
+#endif //#if defined(_WIN32) || defined(_WIN64)
         return sts;
     }
 #elif defined(_WIN32) || defined(_WIN64) // for debug
