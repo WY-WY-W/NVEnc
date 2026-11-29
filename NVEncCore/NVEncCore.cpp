@@ -3536,10 +3536,9 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
     m_stPicStruct = picstruct_rgy_to_enc(inputFrame.picstruct);
     m_encVUI = inputParam->common.out_vui;
 #if defined(_WIN32) || defined(_WIN64)
+    const bool useTrueHDRVui = false;
 #else
-    if (inputParam->vppnv.ngxTrueHDR.enable) {
-        m_encVUI.setIfUnset(VuiFiltered);
-    }
+    const bool useTrueHDRVui = inputParam->vppnv.ngxTrueHDR.enable;
 #endif //#if defined(_WIN32) || defined(_WIN64)
     if (m_rgbAsYUV444) {
         m_encVUI.descriptpresent = 1;
@@ -3548,9 +3547,14 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
         if (m_encVUI.transfer == RGY_TRANSFER_UNSPECIFIED) m_encVUI.transfer = RGY_TRANSFER_AUTO;
         if (m_encVUI.colorrange == RGY_COLORRANGE_UNSPECIFIED) m_encVUI.colorrange = RGY_COLORRANGE_AUTO;
         VuiFiltered.matrix = RGY_MATRIX_RGB;
-        VuiFiltered.colorprim = RGY_PRIM_BT709;
-        VuiFiltered.transfer = RGY_TRANSFER_IEC61966_2_1;
+        if (!useTrueHDRVui) {
+            VuiFiltered.colorprim = RGY_PRIM_BT709;
+            VuiFiltered.transfer = RGY_TRANSFER_IEC61966_2_1;
+        }
         VuiFiltered.colorrange = RGY_COLORRANGE_FULL;
+    }
+    if (useTrueHDRVui) {
+        m_encVUI.setIfUnset(VuiFiltered);
     }
     m_encVUI.apply_auto(VuiFiltered, m_uEncHeight);
     return RGY_ERR_NONE;
