@@ -40,136 +40,162 @@ char *g_nvVFXSDKPath = nullptr;
 #if ENABLE_NVVFX && !(defined(_WIN32) || defined(_WIN64))
 #include <dlfcn.h>
 #include <glob.h>
+#include <mutex>
 #include <unistd.h>
 #include "rgy_pipe.h"
 
-RGY_ERR initNvvfxLibrary(const tstring& pythonPath, RGYLog *log) {
-    static const auto result = [&]() {
-        static tstring sdkPath;
-        tstring libraryError;
-        const auto load = [&](const tstring& path, bool required, std::vector<void *>& handles) {
-            if (auto handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL)) {
-                handles.push_back(handle);
-                return true;
-            }
-            const auto error = char_to_tstring(dlerror());
-            const auto message = path.find('/') == tstring::npos || rgy_file_exists(path)
-                ? strsprintf(_T("target library \"%s\" cannot be loaded: %s.\n"), path.c_str(), error.c_str())
-                : strsprintf(_T("target library \"%s\" does not exist.\n"), path.c_str());
-            if (required && (libraryError.empty() || rgy_file_exists(path))) {
-                libraryError = rgy_file_exists(path)
-                    ? strsprintf(_T("target library \"%s\" exists, but cannot be loaded: %s.\n"), path.c_str(), error.c_str())
-                    : message;
-            }
+static tstring resolveNvvfxLibraryDir(const char *path) {
+    return strcmp(path, "USE_APP_PATH") == 0 ? getExeDir() : GetFullPathFrom(path);
+}
+
+static bool runNvvfxPython(const tstring& python, tstring& packageDir, RGYLog *log) {
+    log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: running \"%s\" to locate nvidia-vfx.\n"), python.c_str());
+    const auto pythonExe = python.find('/') != tstring::npos ? python : find_executable_in_path(python);
+    // exec に失敗した子プロセスの終了処理が、共有する入力ファイルの位置を戻すのを防ぐ。
+    if (pythonExe.empty() || !rgy_file_exists(pythonExe) || access(pythonExe.c_str(), X_OK) != 0) {
+        return false;
+    }
+    auto process = createRGYPipeProcess();
+    process->init(PIPE_MODE_DISABLE, PIPE_MODE_ENABLE, PIPE_MODE_DISABLE);
+    const std::vector<tstring> args = { pythonExe, _T("-c"),
+        _T("import importlib.util as u;s=u.find_spec('nvvfx');print(s.submodule_search_locations[0] if s else '')") };
+    if (process->run(args, nullptr, 0, true, true) != 0) {
+        return false;
+    }
+    packageDir = process->getOutput();
+    const int exitCode = process->waitAndGetExitCode();
+    packageDir.erase(packageDir.find_last_not_of(_T("\r\n")) + 1);
+    return exitCode == 0;
+}
+
+static bool preloadNvvfxLibrary(const tstring& path, bool required, std::vector<void *>& handles, tstring& libraryError, RGYLog *log) {
+    if (auto handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL)) {
+        handles.push_back(handle);
+        return true;
+    }
+    const auto error = char_to_tstring(dlerror());
+    const bool exists = rgy_file_exists(path);
+    const auto message = path.find('/') == tstring::npos || exists
+        ? strsprintf(_T("target library \"%s\" cannot be loaded: %s.\n"), path.c_str(), error.c_str())
+        : strsprintf(_T("target library \"%s\" does not exist.\n"), path.c_str());
+    if (required && (libraryError.empty() || exists)) {
+        libraryError = exists
+            ? strsprintf(_T("target library \"%s\" exists, but cannot be loaded: %s.\n"), path.c_str(), error.c_str())
+            : message;
+    }
+    log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("%s"), message.c_str());
+    return !required;
+}
+
+static void preloadNvvfxGlob(const tstring& pattern, std::vector<void *>& handles, tstring& libraryError, RGYLog *log) {
+    glob_t paths = {};
+    if (glob(pattern.c_str(), 0, nullptr, &paths) == 0) {
+        for (size_t i = 0; i < paths.gl_pathc; i++) {
+            preloadNvvfxLibrary(paths.gl_pathv[i], false, handles, libraryError, log);
+        }
+    }
+    globfree(&paths);
+}
+
+static bool preloadNvvfxDirectory(const tstring& dir, tstring& libraryError, RGYLog *log) {
+    std::vector<void *> handles;
+    if (!dir.empty()) {
+        if (!rgy_directory_exists(dir)) {
+            const auto path = PathCombineS(dir, _T("libVideoFX.so"));
+            const auto message = strsprintf(_T("target library \"%s\" does not exist.\n"), path.c_str());
             log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("%s"), message.c_str());
-            return !required;
-        };
-        const auto loadDirectory = [&](const tstring& dir) {
-            std::vector<void *> handles;
-            const auto loadGlob = [&](const tstring& pattern) {
-                glob_t paths = {};
-                if (glob(pattern.c_str(), 0, nullptr, &paths) == 0) {
-                    for (size_t i = 0; i < paths.gl_pathc; i++) {
-                        load(paths.gl_pathv[i], false, handles);
-                    }
-                }
-                globfree(&paths);
-            };
+            if (libraryError.empty()) {
+                libraryError = message;
+            }
+            return false;
+        }
+        // wheel の CUDA ランタイムは nvvfx パッケージと同じ階層に置かれる。
+        preloadNvvfxGlob(PathCombineS(dir, _T("../../nvidia_vfx.libs/libcudart*.so*")), handles, libraryError, log);
+        preloadNvvfxGlob(PathCombineS(dir, _T("../nvidia_vfx.libs/libcudart*.so*")), handles, libraryError, log);
+    }
+    // nvvfx のローダーと同じ順序で依存ライブラリをロードする。
+    const char *const libraries[] = {
+        "libnppc.so.12", "libnppial.so.12", "libnppicc.so.12", "libnppidei.so.12",
+        "libnppif.so.12", "libnppig.so.12", "libnppim.so.12", "libnppist.so.12", "libnppitc.so.12",
+        "libcudnn.so.9", "libNVCVImage.so", "libnvngxruntime.so", "libVideoFXLocal.so", "libVideoFX.so",
+        "libnvVFXVideoSuperRes.so", "libnvidia-ngx-vsr.so.*", "libnvVFXVideoFrameGeneration.so",
+        "libnvVFXTrueHDR.so", "libnvidia-ngx-truehdr.so.*",
+    };
+    for (const auto *name : libraries) {
+        const auto path = dir.empty() ? tstring(name) : PathCombineS(dir, name);
+        const bool required = strcmp(name, "libVideoFX.so") == 0 || strcmp(name, "libNVCVImage.so") == 0;
+        if (strchr(name, '*')) {
             if (!dir.empty()) {
-                if (!rgy_directory_exists(dir)) {
-                    const auto path = PathCombineS(dir, _T("libVideoFX.so"));
-                    log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("target library \"%s\" does not exist.\n"), path.c_str());
-                    if (libraryError.empty()) {
-                        libraryError = strsprintf(_T("target library \"%s\" does not exist.\n"), path.c_str());
-                    }
-                    return false;
-                }
-                // wheel の CUDA ランタイムは nvvfx パッケージと同じ階層に置かれる。
-                loadGlob(PathCombineS(dir, _T("../../nvidia_vfx.libs/libcudart*.so*")));
-                loadGlob(PathCombineS(dir, _T("../nvidia_vfx.libs/libcudart*.so*")));
+                preloadNvvfxGlob(path, handles, libraryError, log);
             }
-            // nvvfx のローダーと同じ順序で依存ライブラリをロードする。
-            const char *const libraries[] = {
-                "libnppc.so.12", "libnppial.so.12", "libnppicc.so.12", "libnppidei.so.12",
-                "libnppif.so.12", "libnppig.so.12", "libnppim.so.12", "libnppist.so.12", "libnppitc.so.12",
-                "libcudnn.so.9", "libNVCVImage.so", "libnvngxruntime.so", "libVideoFXLocal.so", "libVideoFX.so",
-                "libnvVFXVideoSuperRes.so", "libnvidia-ngx-vsr.so.*", "libnvVFXVideoFrameGeneration.so",
-                "libnvVFXTrueHDR.so", "libnvidia-ngx-truehdr.so.*",
-            };
-            for (const auto *name : libraries) {
-                const auto path = dir.empty() ? tstring(name) : PathCombineS(dir, name);
-                const bool required = strcmp(name, "libVideoFX.so") == 0 || strcmp(name, "libNVCVImage.so") == 0;
-                if (strchr(name, '*')) {
-                    if (!dir.empty()) {
-                        loadGlob(path);
-                    }
-                } else if ((required || dir.empty() || rgy_file_exists(path)) && !load(path, required, handles)) {
-                    for (auto it = handles.rbegin(); it != handles.rend(); ++it) {
-                        dlclose(*it);
-                    }
-                    return false;
-                }
+        } else if ((required || dir.empty() || rgy_file_exists(path)) && !preloadNvvfxLibrary(path, required, handles, libraryError, log)) {
+            for (auto it = handles.rbegin(); it != handles.rend(); ++it) {
+                dlclose(*it);
             }
-            // 遅延ロードされるエフェクトから参照されるため、ハンドルはプロセス終了まで保持する。
-            sdkPath = dir;
-            g_nvVFXSDKPath = sdkPath.empty() ? nullptr : sdkPath.data();
-            log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: loaded libVideoFX.so from %s.\n"),
-                dir.empty() ? _T("the library search path") : dir.c_str());
-            return true;
-        };
+            return false;
+        }
+    }
+    // 遅延ロードされるエフェクトから参照されるため、ハンドルはプロセス終了まで保持する。
+    static tstring sdkPath = dir;
+    g_nvVFXSDKPath = sdkPath.empty() ? nullptr : sdkPath.data();
+    log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: loaded libVideoFX.so from %s.\n"),
+        dir.empty() ? _T("the library search path") : dir.c_str());
+    return true;
+}
 
-        const char *env = getenv("NV_VIDEO_EFFECTS_PATH");
-        log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: NV_VIDEO_EFFECTS_PATH = %s.\n"), env ? env : _T("(unset)"));
-        if (env && env[0] && loadDirectory(strcmp(env, "USE_APP_PATH") == 0 ? getExeDir() : GetFullPathFrom(env))) {
-            return RGY_ERR_NONE;
-        }
-        const tstring sdkDir = _T("/usr/local/VideoFX/lib");
-        log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: checking %s.\n"), sdkDir.c_str());
-        if (loadDirectory(sdkDir)) {
-            return RGY_ERR_NONE;
-        }
+static void printNvvfxLibraryError(const tstring& libraryError, const tstring& python, bool pythonSucceeded, const tstring& packageDir, RGYLog *log) {
+    log->write(RGY_LOG_ERROR, RGY_LOGT_VPP, _T("Failed load library for nvvfx.\n"));
+    log->write(RGY_LOG_ERROR, RGY_LOGT_VPP, _T("%s"), libraryError.c_str());
+    if (!pythonSucceeded) {
+        log->write(RGY_LOG_ERROR, RGY_LOGT_VPP,
+            _T("nvvfx: failed to run \"%s\" to locate nvidia-vfx; set NV_VIDEO_EFFECTS_PATH, or set python path by \"--python\".\n"),
+            python.c_str());
+    } else if (packageDir.empty()) {
+        log->write(RGY_LOG_ERROR, RGY_LOGT_VPP,
+            _T("nvidia-vfx is not installed for \"%s\". Please install it by \"%s -m pip install nvidia-vfx\", or set NV_VIDEO_EFFECTS_PATH.\n"),
+            python.c_str(), python.c_str());
+    }
+}
 
-        const auto python = pythonPath.empty() ? _T("python3") : pythonPath;
-        log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: running \"%s\" to locate nvidia-vfx.\n"), python.c_str());
-        const auto pythonExe = python.find('/') != tstring::npos ? python : find_executable_in_path(python);
-        // exec に失敗した子プロセスの終了処理が、共有する入力ファイルの位置を戻すのを防ぐ。
-        bool pythonFailed = pythonExe.empty() || !rgy_file_exists(pythonExe) || access(pythonExe.c_str(), X_OK) != 0;
-        tstring packageDir;
-        if (!pythonFailed) {
-            auto process = createRGYPipeProcess();
-            process->init(PIPE_MODE_DISABLE, PIPE_MODE_ENABLE, PIPE_MODE_DISABLE);
-            const std::vector<tstring> args = { pythonExe, _T("-c"),
-                _T("import importlib.util as u;s=u.find_spec('nvvfx');print(s.submodule_search_locations[0] if s else '')") };
-            pythonFailed = process->run(args, nullptr, 0, true, true) != 0;
-            if (!pythonFailed) {
-                packageDir = process->getOutput();
-                pythonFailed = process->waitAndGetExitCode() != 0;
-                packageDir.erase(packageDir.find_last_not_of(_T("\r\n")) + 1);
-                if (!pythonFailed && !packageDir.empty() && loadDirectory(PathCombineS(GetFullPathFrom(packageDir.c_str()), _T("libs")))) {
-                    return RGY_ERR_NONE;
-                }
-            }
-        }
+RGY_ERR initNvvfxLibrary(const tstring& pythonPath, RGYLog *log) {
+    static std::mutex mutex;
+    static bool loaded = false;
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (loaded) {
+        return RGY_ERR_NONE;
+    }
 
-        log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: checking the library search path.\n"));
-        if (loadDirectory(tstring())) {
-            return RGY_ERR_NONE;
-        }
+    tstring libraryError;
+    const char *env = getenv("NV_VIDEO_EFFECTS_PATH");
+    log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: NV_VIDEO_EFFECTS_PATH = %s.\n"), env ? env : _T("(unset)"));
+    if (env && env[0] && preloadNvvfxDirectory(resolveNvvfxLibraryDir(env), libraryError, log)) {
+        loaded = true;
+        return RGY_ERR_NONE;
+    }
+    const tstring sdkDir = _T("/usr/local/VideoFX/lib");
+    log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: checking %s.\n"), sdkDir.c_str());
+    if (preloadNvvfxDirectory(sdkDir, libraryError, log)) {
+        loaded = true;
+        return RGY_ERR_NONE;
+    }
 
-        log->write(RGY_LOG_ERROR, RGY_LOGT_VPP, _T("Failed load library for nvvfx.\n"));
-        log->write(RGY_LOG_ERROR, RGY_LOGT_VPP, _T("%s"), libraryError.c_str());
-        if (pythonFailed) {
-            log->write(RGY_LOG_ERROR, RGY_LOGT_VPP,
-                _T("nvvfx: failed to run \"%s\" to locate nvidia-vfx; set NV_VIDEO_EFFECTS_PATH, or set python path by \"--python\".\n"),
-                python.c_str());
-        } else if (packageDir.empty()) {
-            log->write(RGY_LOG_ERROR, RGY_LOGT_VPP,
-                _T("nvidia-vfx is not installed for \"%s\". Please install it by \"%s -m pip install nvidia-vfx\", or set NV_VIDEO_EFFECTS_PATH.\n"),
-                python.c_str(), python.c_str());
-        }
-        return RGY_ERR_NVCV_LIBRARY;
-    }();
-    return result;
+    const auto python = pythonPath.empty() ? _T("python3") : pythonPath;
+    tstring packageDir;
+    const bool pythonSucceeded = runNvvfxPython(python, packageDir, log);
+    if (pythonSucceeded && !packageDir.empty()
+        && preloadNvvfxDirectory(PathCombineS(GetFullPathFrom(packageDir.c_str()), _T("libs")), libraryError, log)) {
+        loaded = true;
+        return RGY_ERR_NONE;
+    }
+
+    log->write(RGY_LOG_DEBUG, RGY_LOGT_VPP, _T("nvvfx: checking the library search path.\n"));
+    if (preloadNvvfxDirectory(tstring(), libraryError, log)) {
+        loaded = true;
+        return RGY_ERR_NONE;
+    }
+
+    printNvvfxLibraryError(libraryError, python, pythonSucceeded, packageDir, log);
+    return RGY_ERR_NVCV_LIBRARY;
 }
 #endif //#if ENABLE_NVVFX && !(defined(_WIN32) || defined(_WIN64))
 
