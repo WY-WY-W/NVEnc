@@ -314,6 +314,7 @@
     - [--task-perf-monitor](#--task-perf-monitor)
     - [--perf-monitor \[\<string\>\[,\<string\>\]...\]](#--perf-monitor-stringstring)
     - [--perf-monitor-interval \<int\>](#--perf-monitor-interval-int)
+    - [--python \<string\>](#--python-string)
 
 
 ## 命令行示例
@@ -2959,7 +2960,9 @@ Decomb 反交错滤镜。
 该过滤器在相邻两帧之间合成中间帧，提高输出视频的帧率。
 
 支持 Ada 架构 (RTX40xx) 及更新的 GPU。
-要使用该过滤器，请下载并安装 [Video Effect models and runtime dependencies](https://www.nvidia.com/broadcast-sdk-resources)。
+在 Windows 上，请下载并安装 [Video Effect models and runtime dependencies](https://www.nvidia.com/broadcast-sdk-resources)。
+
+在 x86_64 Linux 上，使用 `python3 -m pip install nvidia-vfx==0.2.0.0` 安装 NVIDIA VFX 运行时。[Linux VFX SDK 的驱动要求](https://docs.nvidia.com/maxine/vfx/1.3.0/LinuxVFXSDK/GetStartedonLinux.html)为 570.26 或更高版本。 NVEncC 依次搜索 `NV_VIDEO_EFFECTS_PATH`（库目录，也可设为 `USE_APP_PATH` 以使用可执行文件所在的目录）、`/usr/local/VideoFX/lib`、由 [`--python`](#--python-string)（默认 `python3`）找到的 `nvvfx/libs`，以及系统库搜索路径（`LD_LIBRARY_PATH`）。
 
 - **参数**
   - mode=&lt;string&gt;
@@ -3517,7 +3520,9 @@ npp dll可以在[这里](https://github.com/rigaya/NVEnc/releases/tag/8.01) (npp
 
       原有的 ```nvvfx-superres``` 滤镜已被移除。为保持兼容，指定它会显示警告并映射到 ```ngx-vsr```。
 
-      需要 Turing 及更新的 GPU，以及 550.58 或更高版本的驱动。仅支持 Windows 系统。
+      Windows 需要 Turing 或更新架构的 GPU，以及 550.58 或更高版本的驱动。
+
+      在 x86_64 Linux 上，ngx-vsr 使用 NVIDIA VFX VideoSuperRes。使用 `python3 -m pip install nvidia-vfx==0.2.0.0` 安装运行时。需要 Turing 或更新架构的 GPU（模式 21 和 23 需要 Ampere 或更新架构），并使用[兼容的 NVIDIA Linux 驱动](https://docs.nvidia.com/maxine/vfx/1.3.0/Filters/VideoSuperResolution.html)（各驱动分支分别为 570.190、580.82、590.44 或更高版本）。 NVEncC 依次搜索 `NV_VIDEO_EFFECTS_PATH`（库目录，也可设为 `USE_APP_PATH` 以使用可执行文件所在的目录）、`/usr/local/VideoFX/lib`、由 [`--python`](#--python-string)（默认 `python3`）找到的 `nvvfx/libs`，以及系统库搜索路径（`LD_LIBRARY_PATH`）。
 
       - 追加参数
         - vsr-quality=&lt;int&gt;  
@@ -3530,15 +3535,15 @@ npp dll可以在[这里](https://github.com/rigaya/NVEnc/releases/tag/8.01) (npp
           - 21 ... streaming medium
           - 23 ... streaming ultra
           在 1 - 4、16 - 19、21、23 范围内值越大质量越高，在 8 - 15 范围内值越大效果越强。
-          模式 0 和 8 - 19 需要 VFX SDK 1.2 或更新版本的 nvngx_vsr.dll。
-          模式 21 和 23 需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll，且需要 Ampere 或更新的 GPU。
+          在 Windows 上，模式 0 和 8 - 19 需要 VFX SDK 1.2 或更新版本的 nvngx_vsr.dll。
+          在 Windows 上，模式 21 和 23 需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll，且需要 Ampere 或更新的 GPU。
           模式 5 - 7、20、22 为 NVIDIA 保留，不能使用。
           模式 8 - 15 不改变帧尺寸，要求输出分辨率与输入相同。
           使用模式 4 和 23 时，将 `--output-res` 设为输入分辨率（使用 `--crop` 时为裁剪后的分辨率），即可在原分辨率下进行画质修复。
         - vsr-strength=&lt;float&gt;  
           ngx-vsr 效果的强度 (0.0 - 1.0, default=1.0)
           值越大增强效果越强。
-          需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll，在 1.2 版本的 dll 下会被忽略。
+          在 Windows 上，需要 VFX SDK 1.3 或更新版本的 nvngx_vsr.dll，在 1.2 版本的 dll 下会被忽略。
       
     - [libplacebo](https://code.videolan.org/videolan/libplacebo) 库的缩放过滤器
 
@@ -5115,3 +5120,6 @@ PAL/SECAM向けのVHS修復モデルを適用し、その後にGPU版Bwdifでデ
 
 ### --perf-monitor-interval &lt;int&gt;
 指定[--perf-monitor](#--perf-monitor-stringstring)性能监视的间隔，单位ms（应为50或更高）。默认为500。
+
+### --python &lt;string&gt;
+指定用于在 Linux 上查找 `nvidia-vfx` 运行时的 Python 可执行文件。Linux 上的运行时搜索默认使用 `python3`。如果在虚拟环境中安装了运行时，请指定该环境的 Python。

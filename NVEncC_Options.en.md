@@ -312,6 +312,7 @@
   - [--task-perf-monitor](#--task-perf-monitor)
   - [--perf-monitor \[\<string\>\[,\<string\>\]...\]](#--perf-monitor-stringstring)
   - [--perf-monitor-interval \<int\>](#--perf-monitor-interval-int)
+  - [--python \<string\>](#--python-string)
 
 ## Command line example
 
@@ -2878,7 +2879,9 @@ Video Frame Generation (VFG) filter from [NVIDIA MAXINE VideoEffects SDK](https:
 This synthesizes intermediate frames between two consecutive frames, increasing the frame rate of the output video.
 
 This filter is supported on Ada Gen GPU (RTX40xx) or later.
-Please download and install [Video Effect models and runtime dependencies](https://www.nvidia.com/broadcast-sdk-resources) to use this filter.
+On Windows, download and install the [Video Effect models and runtime dependencies](https://www.nvidia.com/broadcast-sdk-resources).
+
+On x86_64 Linux, install the NVIDIA VFX runtime with `python3 -m pip install nvidia-vfx==0.2.0.0`. NVIDIA lists 570.26 or later as the [Linux VFX SDK driver requirement](https://docs.nvidia.com/maxine/vfx/1.3.0/LinuxVFXSDK/GetStartedonLinux.html). NVEncC searches `NV_VIDEO_EFFECTS_PATH` first (a library directory, or `USE_APP_PATH` for the executable directory), then `/usr/local/VideoFX/lib`, then the `nvvfx/libs` directory found by [`--python`](#--python-string) (default: `python3`), and finally the system library search path (`LD_LIBRARY_PATH`).
 
 - **parameters**
   - mode=&lt;string&gt;
@@ -3433,7 +3436,9 @@ Specify the resizing algorithm.
 
       The former `nvvfx-superres` filter has been removed. For compatibility, specifying it displays a warning and maps it to `ngx-vsr`.
 
-      Requires Turing GPUs or later, and requires driver version 550.58 or higher. Supported on Windows system only.
+      Windows requires a Turing or newer GPU and driver 550.58 or later.
+
+      On x86_64 Linux, ngx-vsr uses the NVIDIA VFX VideoSuperRes effect. Install the runtime with `python3 -m pip install nvidia-vfx==0.2.0.0`. VSR requires a Turing or newer GPU (Ampere or newer for modes 21 and 23) and a compatible [NVIDIA Linux driver](https://docs.nvidia.com/maxine/vfx/1.3.0/Filters/VideoSuperResolution.html) (570.190+, 580.82+, or 590.44+ on the respective driver branches). NVEncC searches `NV_VIDEO_EFFECTS_PATH` first (a library directory, or `USE_APP_PATH` for the executable directory), then `/usr/local/VideoFX/lib`, then the `nvvfx/libs` directory found by [`--python`](#--python-string) (default: `python3`), and finally the system library search path (`LD_LIBRARY_PATH`).
 
       - Additional parameters
         - vsr-quality=&lt;int&gt;  
@@ -3446,15 +3451,15 @@ Specify the resizing algorithm.
           - 21 ... streaming medium
           - 23 ... streaming ultra
           larger values give higher quality within 1 - 4, 16 - 19, 21 and 23, and stronger effects within 8 - 15.
-          modes 0 and 8 - 19 require nvngx_vsr.dll from VFX SDK 1.2 or later.
-          modes 21 and 23 require nvngx_vsr.dll from VFX SDK 1.3 or later, and an Ampere or newer GPU.
+          On Windows, modes 0 and 8 - 19 require nvngx_vsr.dll from VFX SDK 1.2 or later.
+          On Windows, modes 21 and 23 require nvngx_vsr.dll from VFX SDK 1.3 or later, and an Ampere or newer GPU.
           modes 5 - 7, 20 and 22 are reserved by NVIDIA, and cannot be used.
           modes 8 - 15 do not resize the frame, and require the output resolution to be the same as the input.
           Modes 4 and 23 can restore detail at the original resolution when `--output-res` matches the input size (the cropped size when using `--crop`).
         - vsr-strength=&lt;float&gt;  
           strength of the ngx-vsr effect (0.0 - 1.0, default=1.0)
           larger value applies stronger enhancement.
-          requires nvngx_vsr.dll from VFX SDK 1.3 or later, and is ignored by the 1.2 dll.
+          On Windows, this requires nvngx_vsr.dll from VFX SDK 1.3 or later, and is ignored by the 1.2 dll.
       
     - [libplacebo](https://code.videolan.org/videolan/libplacebo) library resize filters
 
@@ -5033,3 +5038,6 @@ Outputs performance information. You can select the information name you want to
 
 ### --perf-monitor-interval &lt;int&gt;
 Specify the time interval for performance monitoring with [--perf-monitor](#--perf-monitor-stringstring) in ms (should be 50 or more). The default is 500.
+
+### --python &lt;string&gt;
+Selects the Python executable for locating the `nvidia-vfx` runtime on Linux. The Linux VFX lookup defaults to `python3`. Point this option to the virtual environment’s Python when installing the package in a virtual environment.

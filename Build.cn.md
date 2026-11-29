@@ -160,6 +160,9 @@ cd NVEnc
 ./configure
 make
 ```
+
+x86_64 Linux 上的 Meson 构建默认启用 NVIDIA VFX 帧生成和 ngx-vsr。使用这些滤镜需要单独安装 VFX 运行时，可通过 `-Denable_nvvfx=disabled` 同时禁用这两个滤镜。
+
 检查是否正常执行
 ```Shell
 ./nvencc --check-hw

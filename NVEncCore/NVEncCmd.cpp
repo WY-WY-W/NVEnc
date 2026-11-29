@@ -339,7 +339,13 @@ tstring encoder_help() {
     if (ENABLE_NVVFX) {
         vppHelp += _T("\n  [denoise] Denoise\n   --vpp-nvvfx-denoise [<param1>=<value>][,<param2>=<value>][...]\n     NVIDIA VFX webcam denoising.\n    params\n");
         vppHelp += _T("      strength=<float> Denoising strength; 0 is conservative and 1 is aggressive. (default: 0.0)\n");
-        vppHelp += _T("\n  [framerate] Frame rate and interpolation\n   --vpp-nvvfx-framegen [<param1>=<value>][,<param2>=<value>][...]\n     NVIDIA VFX frame generation; requires Ada GPUs or later.\n    params\n");
+        vppHelp += _T("\n  [framerate] Frame rate and interpolation\n   --vpp-nvvfx-framegen [<param1>=<value>][,<param2>=<value>][...]\n     NVIDIA VFX frame generation; requires Ada GPUs or later.\n");
+#if !(defined(_WIN32) || defined(_WIN64))
+        vppHelp += _T("     Linux driver: 570.26 or later. Runtime: python3 -m pip install nvidia-vfx==0.2.0.0\n");
+        vppHelp += _T("     Search: NV_VIDEO_EFFECTS_PATH (USE_APP_PATH for the executable dir),\n");
+        vppHelp += _T("     /usr/local/VideoFX/lib, nvvfx/libs via --python, then LD_LIBRARY_PATH.\n");
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
+        vppHelp += _T("    params\n");
         vppHelp += _T("      mode=<string> Frame generation mode. (default: medium)\n");
         vppHelp += rgy_cmd_help_values(list_vpp_nvvfx_framegen_mode);
         vppHelp += _T("      multiplier=<int> Output frame-rate multiplier; generates multiplier minus one frames per pair. (default: 2)\n");
@@ -347,7 +353,11 @@ tstring encoder_help() {
         vppHelp += _T("\n  [other] Other settings\n   --vpp-nvvfx-model-dir <path> Directory containing NVIDIA VFX models.\n");
     }
     if (ENABLE_NVSDKNGX) {
-        vppHelp += strsprintf(_T("\n  [color] Color adjustment\n   --vpp-ngx-truehdr [<param1>=<value>][,<param2>=<value>][...]\n     Convert SDR to HDR with NVIDIA NGX.\n    params\n")
+        vppHelp += strsprintf(_T("\n  [color] Color adjustment\n   --vpp-ngx-truehdr [<param1>=<value>][,<param2>=<value>][...]\n     Convert SDR to HDR with NVIDIA NGX.\n")
+#if !(defined(_WIN32) || defined(_WIN64))
+            _T("     This filter requires Windows.\n")
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
+            _T("    params\n")
             _T("      contrast=<int> Difference between dark and light areas. (default: %d)\n")
             _T("      saturation=<int> Color intensity. (default: %d)\n")
             _T("      middlegray=<int> Average brightness. (default: %d)\n")

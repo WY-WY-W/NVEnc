@@ -214,6 +214,9 @@ meson setup ./build --buildtype=release
 meson compile -C ./build
 ```
 
+On x86_64 Linux, Meson enables NVIDIA VFX frame generation and ngx-vsr by default. These filters use a separately installed VFX runtime. Use `-Denable_nvvfx=disabled` to disable both.
+
+
 For `--vpp-onnx` support, the build checks ONNX Runtime headers in standard include paths and `onnxruntime_dir`. If they are not found, the required headers are downloaded automatically into the build directory.
 
 To use an extracted ONNX Runtime package for the headers explicitly, pass it to `onnxruntime_dir`. For example, if [onnxruntime-linux-x64-gpu-1.23.2.tgz](https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-linux-x64-gpu-1.23.2.tgz) is extracted to `/opt/onnxruntime-linux-x64-gpu`, configure as below.

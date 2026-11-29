@@ -309,6 +309,7 @@
   - [--task-perf-monitor](#--task-perf-monitor)
   - [--perf-monitor \[\<string\>\[,\<string\>\]...\]](#--perf-monitor-stringstring)
   - [--perf-monitor-interval \<int\>](#--perf-monitor-interval-int)
+  - [--python \<string\>](#--python-string)
 
 ## コマンドラインの例
 
@@ -2929,7 +2930,9 @@ VFX SDK 1.3では、`nvvfxdenoising` 機能パッケージに含まれる `nvVFX
 隣接する2フレームの間に中間フレームを生成し、出力動画のフレームレートを引き上げる。
 
 実行にはx64版の実行ファイルとAda世代(RTX40xx)以降のGPUが必要。
-また、あわせて[MAXINE VideoEffects 用のモデルと実行モジュール](https://www.nvidia.com/broadcast-sdk-resources)をダウンロード・インストールしてからお使いください。
+Windows では、[MAXINE VideoEffects 用のモデルと実行モジュール](https://www.nvidia.com/broadcast-sdk-resources)をダウンロード・インストールしてください。
+
+x86_64 Linux では、`python3 -m pip install nvidia-vfx==0.2.0.0` で NVIDIA VFX ランタイムをインストールする。[Linux VFX SDK のドライバ要件](https://docs.nvidia.com/maxine/vfx/1.3.0/LinuxVFXSDK/GetStartedonLinux.html)は 570.26 以降。 ランタイムは `NV_VIDEO_EFFECTS_PATH`（ライブラリのディレクトリ、または実行ファイルのディレクトリを示す `USE_APP_PATH`）、`/usr/local/VideoFX/lib`、[`--python`](#--python-string)（既定値 `python3`）で見つけた `nvvfx/libs`、システムのライブラリ検索パス（`LD_LIBRARY_PATH`）の順に検索する。
 
 - **parameters**
   - mode=&lt;string&gt;
@@ -3498,6 +3501,10 @@ nppc64_11.dll, nppif64_11.dll, nppig64_11.dllをNVEncC64と同じフォルダに
 
       従来の `nvvfx-superres` は廃止されました。互換性のため、指定された場合は警告を表示し、`ngx-vsr` にマッピングされます。
 
+      Windows では Turing 世代以降の GPU とドライバ 550.58 以降が必要。
+
+      x86_64 Linux では NVIDIA VFX の VideoSuperRes を使用する。`python3 -m pip install nvidia-vfx==0.2.0.0` でランタイムをインストールする。Turing 世代以降の GPU（モード 21 と 23 は Ampere 世代以降）と、[対応する NVIDIA Linux ドライバ](https://docs.nvidia.com/maxine/vfx/1.3.0/Filters/VideoSuperResolution.html)（各系統で 570.190、580.82、590.44 以降）が必要。 ランタイムは `NV_VIDEO_EFFECTS_PATH`（ライブラリのディレクトリ、または実行ファイルのディレクトリを示す `USE_APP_PATH`）、`/usr/local/VideoFX/lib`、[`--python`](#--python-string)（既定値 `python3`）で見つけた `nvvfx/libs`、システムのライブラリ検索パス（`LD_LIBRARY_PATH`）の順に検索する。
+
       - 追加パラメータ
         - vsr-quality=&lt;int&gt;  
           ngx-vsrで使用するモデル/モードの選択。 (NVIDIAのパラメータ名は "QualityLevel"、デフォルト=1, 0, 1 - 4, 8 - 19, 21, 23)
@@ -3509,15 +3516,15 @@ nppc64_11.dll, nppif64_11.dll, nppig64_11.dllをNVEncC64と同じフォルダに
           - 21 ... ストリーミング (medium)
           - 23 ... ストリーミング (ultra)
           1 - 4, 16 - 19, 21, 23 は数字が大きいほど高品質、8 - 15 は数字が大きいほど効果が強い。
-          モード 0 と 8 - 19 は VFX SDK 1.2 以降の nvngx_vsr.dll が必要。
-          モード 21 と 23 は VFX SDK 1.3 以降の nvngx_vsr.dll と Ampere 世代以降の GPU が必要。
+          Windows では、モード 0 と 8 - 19 は VFX SDK 1.2 以降の nvngx_vsr.dll が必要。
+          Windows では、モード 21 と 23 は VFX SDK 1.3 以降の nvngx_vsr.dll と Ampere 世代以降の GPU が必要。
           モード 5 - 7, 20, 22 はNVIDIAにより予約されており、使用できない。
           モード 8 - 15 は解像度を変更しないので、出力解像度を入力解像度と同じにする必要がある。
           モード4と23は、`--output-res`に入力と同じ解像度（`--crop`使用時はクロップ後の解像度）を指定すると、拡大せずに画質を復元できる。
         - vsr-strength=&lt;float&gt;  
           ngx-vsr使用時の強さの指定。 (0.0 - 1.0, デフォルト = 1.0)
           数字が大きいほど強く適用される。
-          VFX SDK 1.3 以降の nvngx_vsr.dll が必要。(1.2 の dll では無視される)
+          Windows では、VFX SDK 1.3 以降の nvngx_vsr.dll が必要。(1.2 の dll では無視される)
 
     - [libplacebo](https://code.videolan.org/videolan/libplacebo)ライブラリのリサイズフィルタ
     
@@ -5089,3 +5096,6 @@ vpy reader使用時に、`.vpy` 内の相対パスをカレントディレクト
 
 ### --perf-monitor-interval &lt;int&gt;
 [--perf-monitor](#--perf-monitor-stringstring)でパフォーマンス測定を行う時間間隔をms単位で指定する(50以上)。デフォルトは 500。
+
+### --python &lt;string&gt;
+Linux での `nvidia-vfx` ランタイムの検索に使用する Python 実行ファイルを指定する。Linux でのランタイム検索の既定値は `python3`。仮想環境にインストールした場合は、その環境の Python を指定する。
