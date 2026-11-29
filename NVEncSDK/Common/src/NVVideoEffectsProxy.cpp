@@ -1,6 +1,3 @@
-#if defined(linux) || defined(unix) || defined(__linux)
-#warning nvVideoEffectsProxy.cpp not ported
-#else // _WIN32_
 /*###############################################################################
 #
 # Copyright (c) 2020 NVIDIA Corporation
@@ -33,6 +30,7 @@
   #include <tchar.h>
 #else // !_WIN32
   #include <dlfcn.h>
+  #include "rgy_filesystem.h"
   typedef void* HMODULE;
   typedef void* HANDLE;
   typedef void* HINSTANCE;
@@ -64,6 +62,7 @@ inline int nvFreeLibrary(HINSTANCE handle) {
 }
 
 HINSTANCE getNvVfxLib() {
+#if defined(_WIN32) || defined(_WIN64)
 
   TCHAR path[MAX_PATH], fullPath[MAX_PATH];
   bool bSDKPathSet = false;
@@ -98,6 +97,14 @@ HINSTANCE getNvVfxLib() {
   
   static const HINSTANCE NvVfxLib = nvLoadLibrary("NVVideoEffects");
   return NvVfxLib;
+#else
+  extern char* g_nvVFXSDKPath;
+  static const auto path = g_nvVFXSDKPath && g_nvVFXSDKPath[0]
+    ? PathCombineS(g_nvVFXSDKPath, "libVideoFX.so")
+    : std::string("libVideoFX.so");
+  static const HINSTANCE lib = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+  return lib;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 }
 
 NvCV_Status NvVFX_API NvVFX_GetVersion(unsigned int* version) {
@@ -303,5 +310,3 @@ NvCV_Status NvVFX_API NvVFX_ResetState(NvVFX_Handle obj, NvVFX_StateObjectHandle
   if (nullptr == funcPtr) return NVCV_ERR_LIBRARY;
   return funcPtr(obj, handle);
 }
-
-#endif // enabling for this file

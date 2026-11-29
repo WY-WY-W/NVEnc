@@ -168,6 +168,8 @@ enable_libvship_option = nvenc_probe ? 'disabled' : get_option('enable_libvship'
 enable_vulkan_option = get_option('enable_vulkan')
 enable_onnxruntime_option = nvenc_probe ? 'disabled' : get_option('enable_onnxruntime')
 onnxruntime_dir = get_option('onnxruntime_dir')
+enable_nvvfx_option = nvenc_probe ? 'disabled' : get_option('enable_nvvfx')
+have_nvvfx = enable_nvvfx_option == 'enabled' or (enable_nvvfx_option == 'auto' and is_x86_64)
 
 # ==============================================================================
 # 依存関係検出
@@ -863,6 +865,8 @@ conf_data.set10('ENABLE_VULKAN', have_vulkan_headers)
 conf_data.set10('ENABLE_LIBPLACEBO', have_libplacebo_headers)
 conf_data.set10('LIBPLACEBO_STATIC_LINK', have_libplacebo_headers and libplacebo_static and have_libplacebo_link)
 conf_data.set10('ENABLE_ONNXRUNTIME', have_onnxruntime_headers)
+conf_data.set10('ENABLE_NVVFX', have_nvvfx)
+conf_data.set10('ENABLE_NVSDKNGX', have_nvvfx)
 conf_data.set10('LIBVMAF_STATIC_LINK', have_vmaf_headers and libvmaf_static and have_vmaf_link)
 conf_data.set10('LIBVMAF_STATIC_CUDA_LINK', have_vmaf_headers and libvmaf_static and have_vmaf_link and have_vmaf_cuda_link)
 conf_data.set10('ENABLE_PERF_COUNTER', false)
@@ -937,6 +941,12 @@ common_include_dirs = include_directories(
 nvencsdk_sources = files(
   'NVEncSDK/Common/src/dynlink_nvcuvid.cpp',
 )
+if have_nvvfx
+  nvencsdk_sources += files(
+    'NVEncSDK/Common/src/NVVideoEffectsProxy.cpp',
+    'NVEncSDK/Common/src/nvCVImageProxy.cpp',
+  )
+endif
 
 nvenccore_sources = files(
   'NVEncCore/CuvidDecode.cpp',
@@ -1351,6 +1361,8 @@ summary({
   'VMAF CUDA': have_vmaf_headers and libvmaf_static and have_vmaf_link and have_vmaf_cuda_link,
   'libvship': have_libvship_headers,
   'ONNX Runtime': have_onnxruntime_headers,
+  'NVIDIA VFX': have_nvvfx,
+  'NVIDIA NGX': have_nvvfx,
   'Vulkan': have_vulkan_headers,
   'libdovi': libdovi_dep.found(),
   'libhdr10plus': libhdr10plus_dep.found(),

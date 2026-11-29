@@ -95,6 +95,13 @@ option('onnxruntime_dir',
   description: 'ONNX Runtime installation path for headers (expects include/onnxruntime_cxx_api.h)'
 )
 
+option('enable_nvvfx',
+  type: 'combo',
+  choices: ['auto', 'enabled', 'disabled'],
+  value: 'auto',
+  description: 'Enable NVIDIA VFX support (auto: enable on x86_64 Linux)'
+)
+
 option('nvenc_probe',
   type: 'boolean',
   value: false,

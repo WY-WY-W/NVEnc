@@ -3325,6 +3325,15 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
         }
     }
 
+#if ENABLE_NVVFX && !(defined(_WIN32) || defined(_WIN64))
+    if (useNVVFX(inputParam) || useNVNGX(inputParam)) {
+        const auto err = initNvvfxLibrary(inputParam->ctrl.pythonPath, m_pLog.get());
+        if (err != RGY_ERR_NONE) {
+            return err;
+        }
+    }
+#endif //#if ENABLE_NVVFX && !(defined(_WIN32) || defined(_WIN64))
+
     std::vector<VppType> filterPipeline = InitFiltersCreateVppList(inputParam, cspConvRequired, cropRequired, resizeRequired);
     //読み込み時のcrop
     const sInputCrop *inputCrop = (cropRequired) ? &inputParam->input.crop : nullptr;

@@ -1,6 +1,3 @@
-#if defined(linux) || defined(unix) || defined(__linux)
-#warning nvCVImageProxy.cpp not ported
-#else
 /*###############################################################################
 #
 # Copyright 2020 NVIDIA Corporation
@@ -34,6 +31,7 @@
   #include "nvTransferD3D11.h"
 #else // !_WIN32
   #include <dlfcn.h>
+  #include "rgy_filesystem.h"
   typedef void* HMODULE;
   typedef void* HANDLE;
   typedef void* HINSTANCE;
@@ -65,6 +63,7 @@ inline int nvFreeLibrary(HINSTANCE handle) {
 }
 
 HINSTANCE getNvCVImageLib() {
+#if defined(_WIN32) || defined(_WIN64)
   TCHAR path[MAX_PATH], tmpPath[MAX_PATH], fullPath[MAX_PATH];
   static HINSTANCE nvCVImageLib = NULL;
   static bool bSDKPathSet = false;
@@ -95,6 +94,14 @@ HINSTANCE getNvCVImageLib() {
     bSDKPathSet = true;
   }
   return nvCVImageLib;
+#else
+  extern char* g_nvVFXSDKPath;
+  static const auto path = g_nvVFXSDKPath && g_nvVFXSDKPath[0]
+    ? PathCombineS(g_nvVFXSDKPath, "libNVCVImage.so")
+    : std::string("libNVCVImage.so");
+  static const HINSTANCE lib = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+  return lib;
+#endif //#if defined(_WIN32) || defined(_WIN64)
 }
  
 NvCV_Status NvCV_API NvCVImage_Init(NvCVImage* im, unsigned width, unsigned height, int pitch, void* pixels,
@@ -337,5 +344,3 @@ NvCV_Status NvCV_API NvCVImage_FromD3DColorSpace(DXGI_COLOR_SPACE_TYPE d3dColorS
 #endif // __dxgicommon_h__
 
 #endif // _WIN32 Direct 3D
-
-#endif // enabling for this file

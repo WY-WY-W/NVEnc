@@ -156,13 +156,11 @@ const char *get_encoder_version();
 #define ENABLE_RAW_READER          1
 #define ENABLE_NVML                1
 #define ENABLE_NVRTC               1
-#define ENABLE_NVVFX               0
 #define ENABLE_CAPTION2ASS         0
 #define ENABLE_VPP_SMOOTH_QP_FRAME 0
 #define ENABLE_NVOFFRUC            0
 #define ENABLE_D3D11               0
 #define ENABLE_D3D11_DEVINFO_WMI   0
-#define ENABLE_NVSDKNGX            0
 #define ENABLE_INTERLACE_FROM_HWMEM 1
 #endif // #if defined(WIN32) || defined(WIN64)
 

@@ -38,6 +38,10 @@
 #include "nvVideoEffects.h"
 #pragma warning (pop)
 
+#if !(defined(_WIN32) || defined(_WIN64))
+RGY_ERR initNvvfxLibrary(const tstring& pythonPath, RGYLog *log);
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
+
 using unique_nvvfx_handle = std::unique_ptr<std::remove_pointer<NvVFX_Handle>::type, decltype(&NvVFX_DestroyEffect)>;
 #endif
 
