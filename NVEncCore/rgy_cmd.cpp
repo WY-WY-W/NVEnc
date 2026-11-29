@@ -17493,7 +17493,9 @@ tstring gen_cmd_help_vpp() {
     str += _T("        Modes 0 and 8-19 require VFX SDK 1.2 or later; streaming modes 21/23\n");
     str += _T("        require VFX SDK 1.3 or later and an Ampere or newer GPU.\n");
 #if ENCODER_NVENC && !(defined(_WIN32) || defined(_WIN64))
-    str += _T("        ngx-vsr on Linux requires Turing or later and driver 570.190+, 580.82+, or 590.44+.\n");
+    str += _T("        ngx-vsr on Linux requires a Turing or newer GPU.\n");
+    str += _T("        nvidia-vfx 0.2.0.0 requires driver 580.196.07 or later (580 branch),\n");
+    str += _T("        or 590.48.01 or later.\n");
     str += _T("        Runtime: python3 -m pip install nvidia-vfx==0.2.0.0\n");
     str += _T("        Search: NV_VIDEO_EFFECTS_PATH (USE_APP_PATH for the executable dir),\n");
     str += _T("        /usr/local/VideoFX/lib, nvvfx/libs via --python, then LD_LIBRARY_PATH.\n");

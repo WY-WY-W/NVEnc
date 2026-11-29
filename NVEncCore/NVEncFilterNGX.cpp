@@ -49,13 +49,12 @@ tstring NVEncFilterParamNGXTrueHDR::print() const {
 #if ENABLE_NVSDKNGX
 #include "rgy_device.h"
 
-#if defined(_WIN32) || defined(_WIN64)
-#else
+#if !(defined(_WIN32) || defined(_WIN64))
 cudaError_t runNvvfxRGB10A2ToP010(
     const uint8_t *rgb, int rgbPitch,
     uint8_t *y, uint8_t *uv, int dstPitch,
     int width, int height, bool fullrange, cudaStream_t stream);
-#endif //#if defined(_WIN32) || defined(_WIN64)
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
 
 NVEncNVSDKNGXFuncs::NVEncNVSDKNGXFuncs() :
 #if defined(_WIN32) || defined(_WIN64)
@@ -297,14 +296,13 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
         m_srcCrop = std::move(filter);
         AddMessage(RGY_LOG_DEBUG, _T("created %s.\n"), m_srcCrop->GetInputMessage().c_str());
     }
-#if defined(_WIN32) || defined(_WIN64)
-#else
+#if !(defined(_WIN32) || defined(_WIN64))
     const bool trueHDR = getNGXFeature() == NVSDK_NVX_TRUEHDR;
     if (trueHDR && ((pParam->frameOut.width & 1) || (pParam->frameOut.height & 1))) {
         AddMessage(RGY_LOG_ERROR, _T("The TrueHDR P010 conversion requires even dimensions.\n"));
         return RGY_ERR_INVALID_PARAM;
     }
-#endif //#if defined(_WIN32) || defined(_WIN64)
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
 
     if (!m_dstCrop
         || m_dstCrop->GetFilterParam()->frameOut.width != pParam->frameOut.width
@@ -334,8 +332,7 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
         m_dstCrop = std::move(filter);
         AddMessage(RGY_LOG_DEBUG, _T("created %s.\n"), m_dstCrop->GetInputMessage().c_str());
 
-#if defined(_WIN32) || defined(_WIN64)
-#else
+#if !(defined(_WIN32) || defined(_WIN64))
         if (trueHDR) {
             auto p010 = std::make_unique<CUFrameBuf>();
             sts = p010->alloc(paramCrop->frameIn.width, paramCrop->frameIn.height, RGY_CSP_P010, true);
@@ -345,7 +342,7 @@ RGY_ERR NVEncFilterNGX::initCommon(shared_ptr<NVEncFilterParam> pParam) {
             }
             m_trueHDRP010 = std::move(p010);
         }
-#endif //#if defined(_WIN32) || defined(_WIN64)
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
         m_ngxFrameBufOut = std::make_unique<CUFrameBuf>();
         sts = m_ngxFrameBufOut->alloc(m_dstCrop->GetFilterParam()->frameIn.width, m_dstCrop->GetFilterParam()->frameIn.height, m_ngxCspOut);
         if (sts != RGY_ERR_NONE) {
@@ -515,13 +512,12 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
     );
     if (sts != RGY_ERR_NONE) {
         AddMessage(RGY_LOG_ERROR, _T("Failed to process frame: %s.\n"), get_err_mes(sts));
-#if defined(_WIN32) || defined(_WIN64)
-#else
+#if !(defined(_WIN32) || defined(_WIN64))
         if (sts == RGY_ERR_NVCV_FEATURENOTFOUND) {
             AddMessage(RGY_LOG_ERROR, _T("Check the Linux NGX library (libnvidia-ngx.so.1) used by nvidia-vfx.\n")
-                _T("nvidia-vfx 0.2.0.0 works with NGX userspace from driver 580.196.07.\n"));
+                _T("nvidia-vfx 0.2.0.0 requires driver 580.196.07 or later (580 branch), or 590.48.01 or later. Please update the NVIDIA driver.\n"));
         }
-#endif //#if defined(_WIN32) || defined(_WIN64)
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
         return sts;
     }
 #elif defined(_WIN32) || defined(_WIN64) // for debug
@@ -545,8 +541,7 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
     }
 #endif
     auto *dstCropIn = &m_ngxFrameBufOut->frame;
-#if defined(_WIN32) || defined(_WIN64)
-#else
+#if !(defined(_WIN32) || defined(_WIN64))
     if (m_trueHDRP010) {
         // PQ の BT.2020 RGB10A2 からリミテッドレンジの P010 に変換する。
         auto& p010 = m_trueHDRP010->frame;
@@ -560,7 +555,7 @@ RGY_ERR NVEncFilterNGX::run_filter(const RGYFrameInfo *pInputFrame, RGYFrameInfo
         }
         dstCropIn = &p010;
     }
-#endif //#if defined(_WIN32) || defined(_WIN64)
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
     // dstCropIn -> dstCropOut
     RGYFrameInfo *dstCropOut = nullptr;
     {

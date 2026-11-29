@@ -3325,8 +3325,7 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
         }
     }
 
-#if defined(_WIN32) || defined(_WIN64)
-#else
+#if !(defined(_WIN32) || defined(_WIN64))
 #if ENABLE_NVVFX
     if (useNVVFX(inputParam) || useNVNGX(inputParam)) {
         const auto err = initNvvfxLibrary(inputParam->ctrl.pythonPath, m_pLog.get());
@@ -3335,7 +3334,7 @@ RGY_ERR NVEncCore::InitFilters(const InEncodeVideoParam *inputParam) {
         }
     }
 #endif //#if ENABLE_NVVFX
-#endif //#if defined(_WIN32) || defined(_WIN64)
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
 
     std::vector<VppType> filterPipeline = InitFiltersCreateVppList(inputParam, cspConvRequired, cropRequired, resizeRequired);
     //読み込み時のcrop

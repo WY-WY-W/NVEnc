@@ -3522,9 +3522,7 @@ npp dll可以在[这里](https://github.com/rigaya/NVEnc/releases/tag/8.01) (npp
 
       ngx-vsr 支持 Windows x64 和 Linux x86-64。在 Windows x64 上，需要 Turing 或更新架构的 GPU，以及 550.58 或更高版本的驱动。
 
-      在 x86_64 Linux 上，ngx-vsr 使用 NVIDIA VFX VideoSuperRes。使用 `python3 -m pip install nvidia-vfx==0.2.0.0` 安装运行时。需要 Turing 或更新架构的 GPU（模式 21 和 23 需要 Ampere 或更新架构），并使用[兼容的 NVIDIA Linux 驱动](https://docs.nvidia.com/maxine/vfx/1.3.0/Filters/VideoSuperResolution.html)（各驱动分支分别为 570.190、580.82、590.44 或更高版本）。 NVEncC 依次搜索 `NV_VIDEO_EFFECTS_PATH`（库目录，也可设为 `USE_APP_PATH` 以使用可执行文件所在的目录）、`/usr/local/VideoFX/lib`、由 [`--python`](#--python-string)（默认 `python3`）找到的 `nvvfx/libs`，以及系统库搜索路径（`LD_LIBRARY_PATH`）。
-
-      `nvidia-vfx==0.2.0.0` 已验证可使用驱动 580.196.07 的 NGX 用户空间库。Colab 驱动 580.82.07 自带的 NGX 库会拒绝 wheel 中的特效签名。在该环境中，将 `libnvidia-ngx.so.580.196.07` 及指向它的 `libnvidia-ngx.so.1` 符号链接放入独立目录，并将该目录置于 `LD_LIBRARY_PATH` 的最前面。
+      在 x86_64 Linux 上，ngx-vsr 使用 NVIDIA VFX VideoSuperRes。使用 `python3 -m pip install nvidia-vfx==0.2.0.0` 安装运行时。[VideoSuperRes](https://docs.nvidia.com/maxine/vfx/1.3.0/Filters/VideoSuperResolution.html) 需要 Turing 或更新架构的 GPU（模式 21 和 23 需要 Ampere 或更新架构）。使用 `nvidia-vfx==0.2.0.0` 时，需要 NVIDIA 驱动 580 分支的 580.196.07 或更高版本，或 590.48.01 或更高版本。 NVEncC 依次搜索 `NV_VIDEO_EFFECTS_PATH`（库目录，也可设为 `USE_APP_PATH` 以使用可执行文件所在的目录）、`/usr/local/VideoFX/lib`、由 [`--python`](#--python-string)（默认 `python3`）找到的 `nvvfx/libs`，以及系统库搜索路径（`LD_LIBRARY_PATH`）。
 
       - 追加参数
         - vsr-quality=&lt;int&gt;  
@@ -4305,9 +4303,7 @@ Example: 增强边缘的暗部
 
 在 Windows 上，需要 Turing 或更新的 GPU 和 550.58 或更高版本的驱动。
 
-在 Linux x86-64 上，需要支持 TrueHDR 的 NVIDIA Video Effects SDK 和 570 或更高版本的驱动。可使用 `python3 -m pip install nvidia-vfx==0.2.0.0` 安装运行时。库的搜索顺序为 `NV_VIDEO_EFFECTS_PATH`（`USE_APP_PATH` 表示可执行文件目录）、`/usr/local/VideoFX/lib`、通过 `--python` 找到的 wheel，最后是 `LD_LIBRARY_PATH`。对于 HDR10 输出（有限范围），建议指定 `--output-depth 10` 和 `--colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084`。
-
-`nvidia-vfx==0.2.0.0` 已验证可使用驱动 580.196.07 的 NGX 用户空间库。Colab 驱动 580.82.07 自带的 NGX 库会拒绝 wheel 中的特效签名。在该环境中，将 `libnvidia-ngx.so.580.196.07` 及指向它的 `libnvidia-ngx.so.1` 符号链接放入独立目录，并将该目录置于 `LD_LIBRARY_PATH` 的最前面。
+在 Linux x86-64 上，此滤镜使用 NVIDIA Video Effects SDK 的 TrueHDR。使用 `nvidia-vfx==0.2.0.0` 时，需要 NVIDIA 驱动 580 分支的 580.196.07 或更高版本，或 590.48.01 或更高版本。可使用 `python3 -m pip install nvidia-vfx==0.2.0.0` 安装运行时。库的搜索顺序为 `NV_VIDEO_EFFECTS_PATH`（`USE_APP_PATH` 表示可执行文件目录）、`/usr/local/VideoFX/lib`、通过 `--python` 找到的 wheel，最后是 `LD_LIBRARY_PATH`。对于 HDR10 输出（有限范围），建议指定 `--output-depth 10` 和 `--colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084`。
 
 默认参数基于 [该链接](https://www.reddit.com/r/nvidia/comments/1b03yfg/rtx_hdr_paper_white_gamma_reference_settings/) 中的取值。请注意，contrast 和 saturation 的参数范围与该链接不同，链接中的 ```contrast``` 和 ```saturation``` 数值需要加上 "+100"。
 
