@@ -161,5 +161,6 @@ RGY_ERR __stdcall NVEncNVSDKNGXProcFrame(NVEncNVSDKNGXHandle handle,
         ngx.vsr = *vsr;
     }
     ngx.loaded = true;
-    return err_to_rgy(NvVFX_Run(effect, 0));
+    // VSRは前後の色変換と同じCUDAストリームで非同期実行する。
+    return err_to_rgy(NvVFX_Run(effect, trueHDR ? 0 : 1));
 }
