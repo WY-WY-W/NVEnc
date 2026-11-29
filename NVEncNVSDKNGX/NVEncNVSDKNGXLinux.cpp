@@ -26,6 +26,7 @@
 // -------------------------------------------------------------------------------------------
 
 #include <memory>
+#include "rgy_osdep.h"
 #include "NVEncNVSDKNGX.h"
 #include "nvVideoEffects.h"
 

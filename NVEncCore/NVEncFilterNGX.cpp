@@ -126,6 +126,9 @@ NVEncFilterNGX::~NVEncFilterNGX() {
 }
 
 RGY_ERR NVEncFilterNGX::init(shared_ptr<NVEncFilterParam> pParam, shared_ptr<RGYLog> pPrintMes) {
+#if !(defined(_WIN32) || defined(_WIN64))
+    m_pLog = pPrintMes;
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
     RGY_ERR sts = RGY_ERR_NONE;
     sts = checkParam(pParam.get());
     if (sts != RGY_ERR_NONE) {
@@ -573,6 +576,12 @@ RGY_ERR NVEncFilterNGXVSR::checkParam(const NVEncFilterParam *param) {
         AddMessage(RGY_LOG_ERROR, _T("Invalid quality value %d, must be 0, 1 to 4, 8 to 19, 21 or 23 (5-7, 20 and 22 are reserved by NVIDIA).\n"), prm->ngxvsr.quality);
         return RGY_ERR_INVALID_PARAM;
     }
+#if !(defined(_WIN32) || defined(_WIN64))
+    if ((prm->ngxvsr.quality == 21 || prm->ngxvsr.quality == 23) && prm->compute_capability.first < 8) {
+        AddMessage(RGY_LOG_ERROR, _T("ngx-vsr quality %d requires Ampere GPUs or later.\n"), prm->ngxvsr.quality);
+        return RGY_ERR_UNSUPPORTED;
+    }
+#endif //#if !(defined(_WIN32) || defined(_WIN64))
     // strength is a VFX SDK 1.3 nvngx_vsr.dll extension, ignored by the 1.2 dll.
     if (prm->ngxvsr.strength < 0.0f || 1.0f < prm->ngxvsr.strength) {
         AddMessage(RGY_LOG_ERROR, _T("Invalid strength value %f, must be in the range of 0.0 to 1.0.\n"), prm->ngxvsr.strength);

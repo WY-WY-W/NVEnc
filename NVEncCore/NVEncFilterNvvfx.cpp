@@ -83,6 +83,8 @@ RGY_ERR initNvvfxLibrary(const tstring& pythonPath, RGYLog *log) {
                     }
                     return false;
                 }
+                // wheel の CUDA ランタイムは nvvfx パッケージと同じ階層に置かれる。
+                loadGlob(PathCombineS(dir, _T("../../nvidia_vfx.libs/libcudart*.so*")));
                 loadGlob(PathCombineS(dir, _T("../nvidia_vfx.libs/libcudart*.so*")));
             }
             // nvvfx のローダーと同じ順序で依存ライブラリをロードする。
