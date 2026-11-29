@@ -3436,7 +3436,7 @@ Specify the resizing algorithm.
 
       The former `nvvfx-superres` filter has been removed. For compatibility, specifying it displays a warning and maps it to `ngx-vsr`.
 
-      Windows requires a Turing or newer GPU and driver 550.58 or later.
+      ngx-vsr supports Windows x64 and Linux x86-64. On Windows x64, a Turing or newer GPU and driver 550.58 or later are required.
 
       On x86_64 Linux, ngx-vsr uses the NVIDIA VFX VideoSuperRes effect. Install the runtime with `python3 -m pip install nvidia-vfx==0.2.0.0`. VSR requires a Turing or newer GPU (Ampere or newer for modes 21 and 23) and a compatible [NVIDIA Linux driver](https://docs.nvidia.com/maxine/vfx/1.3.0/Filters/VideoSuperResolution.html) (570.190+, 580.82+, or 590.44+ on the respective driver branches). NVEncC searches `NV_VIDEO_EFFECTS_PATH` first (a library directory, or `USE_APP_PATH` for the executable directory), then `/usr/local/VideoFX/lib`, then the `nvvfx/libs` directory found by [`--python`](#--python-string) (default: `python3`), and finally the system library search path (`LD_LIBRARY_PATH`).
 
@@ -4223,7 +4223,7 @@ Adding ```--colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084``` is r
 
 On Windows, requires a Turing or newer GPU and driver version 550.58 or later.
 
-On Linux x86-64, requires NVIDIA Video Effects SDK with TrueHDR and driver version 570 or later. Install the runtime with `python3 -m pip install nvidia-vfx==0.2.0.0`. The library search order is `NV_VIDEO_EFFECTS_PATH` (`USE_APP_PATH` for the executable directory), `/usr/local/VideoFX/lib`, the wheel found via `--python`, then `LD_LIBRARY_PATH`. Use `--output-depth 10` to encode the output as HDR10 (BT.2020/PQ, limited range).
+On Linux x86-64, requires NVIDIA Video Effects SDK with TrueHDR and driver version 570 or later. Install the runtime with `python3 -m pip install nvidia-vfx==0.2.0.0`. The library search order is `NV_VIDEO_EFFECTS_PATH` (`USE_APP_PATH` for the executable directory), `/usr/local/VideoFX/lib`, the wheel found via `--python`, then `LD_LIBRARY_PATH`. For HDR10 output, use `--output-depth 10` and specify `--colormatrix bt2020nc --colorprim bt2020 --transfer smpte2084`. The filter produces limited-range output.
 
 Default paramters are based on the values on [the link](https://www.reddit.com/r/nvidia/comments/1b03yfg/rtx_hdr_paper_white_gamma_reference_settings/). Please note that the parameter range for contrast and saturation differs from the link, you will need to add "+100" for ```contrast``` and ```saturation``` written in the link.
 
